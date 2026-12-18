@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pulse</title>
+<script>try{document.documentElement.dataset.theme=(JSON.parse(localStorage.getItem("pulse.prefs"))||{}).theme||"tokyo-night"}catch(e){}</script>
+<style>
+/* ===== Temas: cada uno define solo variables. Agrega los tuyos aquí. ===== */
+:root,[data-theme="tokyo-night"]{--bg:#1a1b26;--surface:#1f2335;--surface-2:#24283b;--line:#292e42;--grid:#262a3d;--text:#c0caf5;--text-2:#a9b1d6;--text-3:#565f89;--accent:#7aa2f7;--accent-2:#bb9af7;--good:#9ece6a;--warn:#e0af68;--bad:#f7768e;--on-accent:#1a1b26;color-scheme:dark}
+[data-theme="tokyo-storm"]{--bg:#24283b;--surface:#1f2335;--surface-2:#292e42;--line:#343a55;--grid:#2c3149;--text:#c0caf5;--text-2:#a9b1d6;--text-3:#737aa2;--accent:#7dcfff;--accent-2:#bb9af7;--good:#9ece6a;--warn:#e0af68;--bad:#f7768e;--on-accent:#1a1b26;color-scheme:dark}
+[data-theme="catppuccin"]{--bg:#1e1e2e;--surface:#181825;--surface-2:#313244;--line:#313244;--grid:#2a2b3c;--text:#cdd6f4;--text-2:#bac2de;--text-3:#7f849c;--accent:#cba6f7;--accent-2:#89b4fa;--good:#a6e3a1;--warn:#f9e2af;--bad:#f38ba8;--on-accent:#1e1e2e;color-scheme:dark}
+[data-theme="dracula"]{--bg:#21222c;--surface:#282a36;--surface-2:#343746;--line:#44475a;--grid:#363949;--text:#f8f8f2;--text-2:#d6d6e6;--text-3:#7d87b5;--accent:#bd93f9;--accent-2:#ff79c6;--good:#50fa7b;--warn:#f1fa8c;--bad:#ff5555;--on-accent:#21222c;color-scheme:dark}
+[data-theme="matrix"]{--bg:#050805;--surface:#0a120a;--surface-2:#0f1c0f;--line:#173317;--grid:#112411;--text:#b9f6b9;--text-2:#7fd67f;--text-3:#3f8a3f;--accent:#00ff66;--accent-2:#7dffb0;--good:#00ff66;--warn:#e5ff00;--bad:#ff4d4d;--on-accent:#021a08;color-scheme:dark}
+[data-theme="tokyo-day"]{--bg:#e1e2e7;--surface:#eef0f5;--surface-2:#f6f7fa;--line:#c4c8da;--grid:#d5d8e3;--text:#343b58;--text-2:#4c5375;--text-3:#7a80a0;--accent:#2e7de9;--accent-2:#9854f1;--good:#387068;--warn:#8c6c3e;--bad:#c64343;--on-accent:#ffffff;color-scheme:light}
+[data-theme="paper"]{--bg:#f6f8fa;--surface:#ffffff;--surface-2:#f6f8fa;--line:#d0d7de;--grid:#eaeef2;--text:#1f2328;--text-2:#424a53;--text-3:#6e7781;--accent:#0969da;--accent-2:#8250df;--good:#1a7f37;--warn:#9a6700;--bad:#cf222e;--on-accent:#ffffff;color-scheme:light}
+:root{--accent-soft:color-mix(in srgb,var(--accent) 38%,var(--surface));--radius:14px;--font:"JetBrains Mono","SF Mono",Menlo,Consolas,monospace;
+  --elev:0 1px 2px rgba(0,0,0,.25),0 4px 14px rgba(0,0,0,.18)}
+[data-theme="tokyo-day"],[data-theme="paper"]{--elev:0 1px 2px rgba(20,30,60,.06),0 2px 8px rgba(20,30,60,.05)}
+body.sans{--font:-apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:13.5px/1.5 var(--font);transition:background .2s,color .2s}
+body.glow .value,body.glow h1{text-shadow:0 0 12px color-mix(in srgb,var(--accent) 55%,transparent)}
+body.scan::after{content:"";position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.12) 0 1px,transparent 1px 3px);z-index:20}
+main{max-width:1160px;margin:0 auto;padding:0 20px 60px}
+.appbar{position:sticky;top:0;z-index:10;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:16px 0 14px;margin-bottom:18px;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+h1{margin:0;font-size:22px;letter-spacing:-.01em;font-weight:700}
+h1 .p{color:var(--accent-2)} h1 .c{color:var(--accent);animation:blink 1.1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.sub{color:var(--text-3);font-size:12px}
+.actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+h2{font-size:12.5px;margin:0 0 12px;font-weight:600;color:var(--text-2);text-transform:lowercase;letter-spacing:.02em}
+h2::before{content:"// ";color:var(--text-3)}
+.grid{display:grid;gap:14px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(165px,1fr));margin-bottom:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px 18px;box-shadow:var(--elev)}
+.kpi{position:relative;overflow:hidden}
+.kpi::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
+.kpi .label{color:var(--text-3);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.kpi .value{font-size:30px;font-weight:700;margin:4px 0 2px;font-variant-numeric:tabular-nums;color:var(--text)}
+.kpi .note{font-size:11.5px;color:var(--text-3)}
+.up{color:var(--good)} .down{color:var(--bad)}
+.two{grid-template-columns:2fr 1fr} .three{grid-template-columns:repeat(3,1fr)}
+@media (max-width:860px){.two,.three{grid-template-columns:1fr}}
+.row{margin-top:14px}
+.seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:3px;font-size:12px}
+.seg button{background:none;border:0;padding:4px 12px;color:var(--text-2);cursor:pointer;border-radius:999px;font:inherit}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);font-weight:600}
+.head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}
+.head h2{margin:0}
+svg text{fill:var(--text-3);font-size:11px;font-family:var(--font)}
+.chip{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--text-2);background:var(--surface-2);border:1px solid var(--line);border-radius:999px;padding:4px 6px 4px 12px}
+.chip input{width:46px;padding:2px 6px;border:0;border-radius:999px;background:var(--bg);color:var(--text);font:inherit;text-align:center}
+.icon-btn{background:var(--surface-2);border:1px solid var(--line);color:var(--text-2);border-radius:999px;padding:6px 12px;cursor:pointer;font:inherit;font-size:12px}
+.icon-btn:hover{border-color:var(--accent);color:var(--accent)}
+.bar{height:8px;border-radius:999px;background:var(--grid);overflow:hidden;margin:10px 0 6px}
+.bar>i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent-2));border-radius:999px}
+.hbar{display:grid;grid-template-columns:minmax(90px,38%) 1fr 28px;align-items:center;gap:8px;font-size:12.5px;margin:6px 0}
+.hbar .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text)}
+.hbar .b{height:8px;background:var(--grid);border-radius:999px;overflow:hidden}
+.hbar .b i{display:block;height:100%;background:var(--accent);border-radius:999px}
+.hbar .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--text-2)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--text-3);font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+#tTable td:nth-child(5),#tTable td:nth-child(6),#tTable td:nth-child(7){white-space:nowrap}
+a{color:var(--accent);text-decoration:none} a:hover{text-decoration:underline}
+.pill{display:inline-block;font-size:10.5px;padding:0 7px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);color:var(--text-3);white-space:nowrap}
+.pill.old{border-color:var(--warn);color:var(--warn)}
+.status-group{margin-bottom:12px}
+.status-group h3{font-size:11px;margin:0 0 4px;color:var(--accent-2);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.tip{position:fixed;pointer-events:none;background:var(--surface-2);color:var(--text);border:1px solid var(--line);box-shadow:var(--elev);font-size:12px;padding:7px 10px;border-radius:8px;opacity:0;transition:opacity .08s;z-index:30;max-width:280px}
+.empty{color:var(--text-3);font-size:12.5px}
+.empty code{background:var(--surface-2);color:var(--accent);padding:1px 5px;border-radius:4px}
+details summary{cursor:pointer;color:var(--text-3);font-size:12px;margin-top:8px}
+/* panel de personalización */
+.drawer{position:fixed;top:0;right:0;height:100%;width:320px;max-width:92vw;background:var(--surface);border-left:1px solid var(--line);box-shadow:-10px 0 30px rgba(0,0,0,.35);padding:20px;z-index:25;transform:translateX(105%);transition:transform .22s ease;overflow:auto}
+.drawer.open{transform:none}
+.drawer label{display:block;font-size:11px;color:var(--text-3);text-transform:uppercase;letter-spacing:.06em;margin:16px 0 6px}
+.themes{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.swatch{border:1px solid var(--line);border-radius:10px;padding:8px;cursor:pointer;background:none;color:var(--text-2);font:inherit;font-size:11.5px;text-align:left}
+.swatch[aria-pressed=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.swatch span{display:flex;gap:3px;margin-bottom:6px}
+.swatch span i{width:16px;height:16px;border-radius:4px;display:block}
+.drawer select,.drawer input[type=range]{width:100%}
+.drawer select{background:var(--surface-2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px;font:inherit}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--text-3);vertical-align:middle;margin-right:2px}
+.dot.on{background:var(--good);box-shadow:0 0 6px var(--good)} .dot.err{background:var(--bad)} .dot.busy{background:var(--warn);animation:blink .8s steps(1) infinite}
+.acct{font-size:12.5px;color:var(--text-2)}
+.acct input[type=password],.acct input[type=text]{width:100%;background:var(--surface-2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;margin:6px 0}
+.acct .btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.btn-primary{background:var(--accent);color:var(--on-accent);border:0;border-radius:999px;padding:6px 14px;font:inherit;font-size:12px;font-weight:600;cursor:pointer}
+.btn-primary:disabled{opacity:.5;cursor:default}
+.msg{font-size:12px;margin-top:6px} .msg.err{color:var(--bad)} .msg.ok{color:var(--good)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--surface-2);color:var(--text);border:1px solid var(--line);box-shadow:var(--elev);border-radius:999px;padding:8px 16px;font-size:12.5px;opacity:0;transition:.2s;z-index:40}
+.toast.show{opacity:1;transform:translateX(-50%)}
+/* ===== navegación ===== */
+body{padding-left:84px}
+.rail{position:fixed;left:0;top:0;bottom:0;width:84px;background:var(--surface);border-right:1px solid var(--line);display:flex;flex-direction:column;align-items:center;padding:18px 0;gap:6px;z-index:15}
+.rail .logo{font-weight:800;color:var(--accent);font-size:18px;margin-bottom:14px}
+.rail a{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;width:68px;padding:8px 0;border-radius:14px;color:var(--text-3);text-decoration:none;font-size:10.5px}
+.rail a .ic{width:52px;height:30px;display:grid;place-items:center;border-radius:999px;font-size:15px;transition:background .2s,color .2s}
+.rail a:hover .ic{background:var(--surface-2);color:var(--text)}
+.rail a[aria-current=page]{color:var(--text)}
+.rail a[aria-current=page] .ic{background:color-mix(in srgb,var(--accent) 22%,transparent);color:var(--accent)}
+.rail a .badge{position:absolute;top:6px;right:12px;width:8px;height:8px;border-radius:50%;background:var(--bad);display:none}
+.rail a .badge.on{display:block}
+.rail .keys{margin-top:auto;font-size:9.5px;color:var(--text-3);text-align:center;line-height:1.7}
+.rail .keys kbd{border:1px solid var(--line);border-radius:4px;padding:0 4px;font:inherit}
+@media (max-width:760px){
+  body{padding-left:0;padding-bottom:70px}
+  .rail{top:auto;right:0;width:auto;height:64px;flex-direction:row;justify-content:space-around;padding:0;border-right:0;border-top:1px solid var(--line)}
+  .rail .logo,.rail .keys{display:none}
+}
+.view{display:none} .view.active{display:block}
+.view.active .card{animation:fadeUp .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*45ms)}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}}
+.hbar .b i,.bar>i{transform-origin:left;animation:growX .8s cubic-bezier(.2,.8,.2,1) both}
+@keyframes growX{from{transform:scaleX(0)}}
+.wb{transform-box:fill-box;transform-origin:bottom;animation:growY .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i)*55ms)}
+@keyframes growY{from{transform:scaleY(0)}}
+tr.fresh td{animation:flash 2.4s ease-out 2}
+@keyframes flash{0%,40%{background:color-mix(in srgb,var(--accent) 22%,transparent)}100%{background:transparent}}
+.syncing .ic-sync{display:inline-block;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+/* consola de sync */
+.console-wrap{position:fixed;inset:0;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(4px);display:grid;place-items:center;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s}
+.console-wrap.open{opacity:1;pointer-events:auto}
+.console{width:min(560px,92vw);background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 20px 60px rgba(0,0,0,.45);overflow:hidden;transform:scale(.96);transition:transform .2s}
+.console-wrap.open .console{transform:none}
+.console .bar-top{display:flex;align-items:center;gap:6px;padding:9px 12px;background:var(--surface-2);border-bottom:1px solid var(--line);font-size:11.5px;color:var(--text-3)}
+.console .bar-top i{width:10px;height:10px;border-radius:50%;display:block}
+.console pre{margin:0;padding:14px 16px;min-height:170px;font:12.5px/1.7 var(--font);color:var(--text-2);white-space:pre-wrap}
+.console .ok{color:var(--good)} .console .err{color:var(--bad)} .console .hl{color:var(--accent)} .console .dim{color:var(--text-3)}
+.console .caret{display:inline-block;width:7px;height:14px;background:var(--accent);vertical-align:-2px;animation:blink 1s steps(1) infinite}
+.progress{height:2px;background:var(--grid);overflow:hidden}
+.progress i{display:block;height:100%;width:40%;background:linear-gradient(90deg,transparent,var(--accent),transparent);animation:scan 1.1s linear infinite}
+.progress.done i{width:100%;animation:none;background:var(--good)}
+.progress.fail i{width:100%;animation:none;background:var(--bad)}
+@keyframes scan{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+/* tickets */
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.filters input[type=search],.filters select{background:var(--surface-2);color:var(--text);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font:inherit;font-size:12.5px}
+.filters input[type=search]{flex:1;min-width:200px}
+.filters input[type=search]:focus,.filters select:focus{outline:none;border-color:var(--accent)}
+.st{font-size:10.5px;padding:0 8px;border-radius:999px;white-space:nowrap;border:1px solid currentColor}
+.st.closed{color:var(--good)} .st.open{color:var(--accent-2)} .st.wait{color:var(--warn)}
+/* logros */
+.ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.ach{display:flex;gap:14px;align-items:flex-start}
+.ach .medal{flex:none;width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-size:20px;background:var(--surface-2);color:var(--text-3);border:1px solid var(--line)}
+.ach.won .medal{background:color-mix(in srgb,var(--accent) 20%,transparent);color:var(--accent);border-color:var(--accent);box-shadow:0 0 14px color-mix(in srgb,var(--accent) 35%,transparent)}
+.ach h4{margin:0 0 2px;font-size:13px;color:var(--text)} .ach:not(.won) h4{color:var(--text-2)}
+.ach p{margin:0;font-size:11.5px;color:var(--text-3)}
+.ach .bar{margin:8px 0 0}
+.ach.won .when{color:var(--good);font-size:11px}
+.streak{display:flex;align-items:baseline;gap:10px}
+.streak b{font-size:44px;color:var(--accent);line-height:1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.toggle{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--text-2);margin:8px 0}
+</style>
+</head>
+<body>
+<script src="boot.js"></script>
+<nav class="rail" aria-label="Secciones">
+  <div class="logo">&gt;_</div>
+  <a href="#resumen" data-v="resumen"><span class="ic">▦</span>Resumen</a>
+  <a href="#tickets" data-v="tickets"><span class="ic">☰</span>Tickets</a>
+  <a href="#tiempo" data-v="tiempo"><span class="ic">◷</span>Tiempo</a>
+  <a href="#personaje" data-v="personaje"><span class="ic">◈</span>Personaje</a>
+  <a href="#base" data-v="base"><span class="ic">⌂</span>Base</a>
+  <a href="#logros" data-v="logros"><span class="ic">★</span>Logros<span class="badge" id="achBadge"></span></a>
+  <div class="keys"><kbd>1</kbd>-<kbd>6</kbd> secciones<br><kbd>s</kbd> sync · <kbd>/</kbd> buscar</div>
+</nav>
+<main>
+  <header class="appbar">
+    <div>
+      <h1><span class="p">~/</span>pulse<span class="c">_</span></h1>
+      <div class="sub" id="subtitle"></div>
+    </div>
+    <div class="actions">
+      <span class="chip">meta/semana <input id="goalInput" type="number" min="1" max="99" aria-label="Meta de tickets por semana"></span>
+      <button class="icon-btn" id="syncBtn" title="Sincronizar con ClickUp (s)"><span class="dot" id="connDot"></span> <span class="ic-sync">⟳</span> sync</button>
+      <button class="icon-btn" id="openSettings" aria-controls="drawer">⚙ ajustes</button>
+    </div>
+  </header>
+
+  <div class="view" id="v-resumen">
+  <section class="grid kpis" id="kpis"></section>
+
+  <section class="grid two">
+    <div class="card">
+      <div class="head">
+        <h2 id="weeklyTitle">Resueltos por semana</h2>
+        <div class="seg" role="group" aria-label="Métrica">
+          <button data-metric="count" aria-pressed="true">Tickets</button>
+          <button data-metric="points" aria-pressed="false">Puntos</button>
+        </div>
+      </div>
+      <div id="weekly"></div>
+      <details><summary>Ver como tabla</summary><div id="weeklyTable"></div></details>
+    </div>
+    <div class="card">
+      <h2>Meta de esta semana</h2>
+      <div id="goalBox"></div>
+      <h2 style="margin-top:18px">Días de esta semana</h2>
+      <div id="days"></div>
+    </div>
+  </section>
+
+  <section class="grid three row">
+    <div class="card"><h2>Por tipo de trabajo</h2><div id="byType"></div></div>
+    <div class="card"><h2>Por categoría</h2><div id="byCat"></div></div>
+    <div class="card"><h2>Clientes más atendidos</h2><div id="byClient"></div></div>
+  </section>
+
+  <section class="grid two row">
+    <div class="card">
+      <h2>Resueltos esta semana</h2>
+      <div id="thisWeek"></div>
+    </div>
+    <div class="card">
+      <h2>En tu bandeja ahora</h2>
+      <div id="pipeline"></div>
+    </div>
+  </section>
+
+  </div>
+
+  <div class="view" id="v-tickets">
+    <section class="card">
+      <div class="filters">
+        <input type="search" id="q" placeholder="buscar ticket, cliente o texto…  ( / )" aria-label="Buscar">
+        <div class="seg" role="group" aria-label="Estado" id="stFilter">
+          <button data-s="all" aria-pressed="true">Todos</button><button data-s="open" aria-pressed="false">Abiertos</button><button data-s="closed" aria-pressed="false">Resueltos</button>
+        </div>
+        <select id="typeFilter" aria-label="Tipo"></select>
+        <select id="sortBy" aria-label="Orden">
+          <option value="recent">Más recientes</option><option value="closed">Cerrados recientemente</option><option value="age">Más días abiertos</option><option value="client">Cliente A-Z</option>
+        </select>
+      </div>
+      <div class="sub" id="tCount" style="margin-bottom:6px"></div>
+      <div id="tTable"></div>
+    </section>
+  </div>
+
+  <div class="view" id="v-tiempo">
+    <section class="card">
+      <h2>Tiempo (Time Doctor)</h2>
+      <div id="td"></div>
+    </section>
+  </div>
+
+  <div class="view" id="v-personaje"></div>
+
+  <div class="view" id="v-base"></div>
+
+  <div class="view" id="v-logros">
+    <section class="grid two">
+      <div class="card"><h2>Racha actual</h2><div id="streak"></div></div>
+      <div class="card"><h2>Progreso</h2><div id="achSummary"></div></div>
+    </section>
+    <section class="card row"><h2>Logros</h2><div class="ach-grid" id="achGrid"></div></section>
+  </div>
+
+  <p class="sub" style="margin-top:18px" id="footnote"></p>
+</main>
+<div class="tip" id="tip" role="tooltip"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="console-wrap" id="consoleWrap" role="dialog" aria-label="Sincronización">
+  <div class="console">
+    <div class="bar-top"><i style="background:#f7768e"></i><i style="background:#e0af68"></i><i style="background:#9ece6a"></i><span style="margin-left:8px">pulse — sync</span></div>
+    <div class="progress" id="consoleProg"><i></i></div>
+    <pre id="consoleOut"></pre>
+  </div>
+</div>
+<aside class="drawer" id="drawer" aria-label="Personalización">
+  <div class="head"><h2 style="margin:0">ajustes</h2><button class="icon-btn" id="closeSettings">✕</button></div>
+  <label>Cuenta ClickUp</label>
+  <div id="account" class="acct"></div>
+  <label>Sincronización automática</label>
+  <select id="autoPick"><option value="0">Apagada</option><option value="15">Cada 15 min</option><option value="30">Cada 30 min</option><option value="60">Cada hora</option></select>
+  <label>Time Doctor (CSV)</label>
+  <div id="tdBox" class="acct"></div>
+  <label>Tema</label><div class="themes" id="themes"></div>
+  <label>Color de acento</label>
+  <div class="toggle"><input type="color" id="accentPick"><button class="icon-btn" id="accentReset">usar el del tema</button></div>
+  <label>Tipografía</label>
+  <select id="fontPick"><option value="mono">Monoespaciada (dev)</option><option value="sans">Sans (sistema)</option></select>
+  <label>Redondez de tarjetas</label><input type="range" id="radiusPick" min="0" max="24">
+  <label>Efectos</label>
+  <div class="toggle">Brillo neón <input type="checkbox" id="glowPick"></div>
+  <div class="toggle">Líneas CRT <input type="checkbox" id="scanPick"></div>
+  <div class="toggle">Pantalla de carga <input type="checkbox" id="bootPick"></div>
+  <p class="sub" style="margin-top:18px">Se guarda en este navegador. Para crear un tema nuevo copia un bloque <code>[data-theme]</code> en el CSS y agrégalo a THEMES.</p>
+</aside>
+<script src="data.js"></script>
+<script>
+// ---------- Config editable ----------
+const TZ_OFFSET_H = -6;                 // America/Mexico_City
+const WEEK_START = 0;                   // 0 = domingo (como tu ClickUp)
+const WEEKS_SHOWN = 8;
+const POINTS = {                        // "puntos de producción" por tipo (ajústalos a tu gusto)
+  "tipo-quick-edit":1, "tipo-fix-bug":2, "tipo-config-setup":2, "tipo-optimizacion":3, "tipo-build":3, "tipo-emergencia":3
+};
+const TYPE_LABEL = {"tipo-quick-edit":"Quick edit","tipo-fix-bug":"Fix bug","tipo-config-setup":"Config / setup","tipo-optimizacion":"Optimización","tipo-build":"Build","tipo-emergencia":"Emergencia"};
+const CAT_LABEL = {"cat-seo":"SEO","cat-content":"Contenido","cat-layout":"Layout","cat-tracking":"Tracking","cat-shortcodes":"Shortcodes"};
+
+// ---------- Datos ----------
+const D = window.PULSE || {tickets:[], timedoctor:[]};
+const FRESH = new Set(JSON.parse(sessionStorage.getItem("pulse.fresh")||"[]")); sessionStorage.removeItem("pulse.fresh");
+const DAY = 864e5;
+const local = ms => new Date(ms + TZ_OFFSET_H*36e5);          // fecha "de pared" en MX, leer con getUTC*
+const dayKey = ms => local(ms).toISOString().slice(0,10);
+function weekStart(ms){ const d=local(ms); d.setUTCHours(0,0,0,0); d.setUTCDate(d.getUTCDate()-((d.getUTCDay()-WEEK_START+7)%7)); return d.getTime()-TZ_OFFSET_H*36e5; }
+const fmtDay = ms => local(ms).toLocaleDateString("es-MX",{timeZone:"UTC",day:"numeric",month:"short"});
+const tagOf = (t,p) => (t.tags||[]).find(x=>x.startsWith(p));
+const pts = t => POINTS[tagOf(t,"tipo-")] || 1;
+const client = t => (t.name.split(":")[0]||"").trim();
+const url = t => t.url || `https://app.clickup.com/t/${t.id}`;
+const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+const resolved = D.tickets.filter(t => t.status_type==="closed" && t.closed);
+const open = D.tickets.filter(t => !["closed","done"].includes(t.status_type) && t.status!=="inactive");
+const now = Date.now();
+const thisWk = weekStart(now), lastWk = thisWk - 7*DAY;
+const inWeek = (t,ws) => t.closed>=ws && t.closed<ws+7*DAY;
+const daysToClose = t => (t.closed - t.created)/DAY;
+const median = a => { if(!a.length) return null; const s=[...a].sort((x,y)=>x-y), m=s.length>>1; return s.length%2?s[m]:(s[m-1]+s[m])/2; };
+
+const weeks = [];
+for(let i=WEEKS_SHOWN-1;i>=0;i--){
+  const ws = thisWk - i*7*DAY, list = resolved.filter(t=>inWeek(t,ws));
+  weeks.push({ws, list, count:list.length, points:list.reduce((a,t)=>a+pts(t),0), current:i===0});
+}
+const cur = weeks.at(-1), prev = weeks.at(-2);
+const past = weeks.slice(0,-1).filter(w=>w.ws>=weekStart(Math.min(...resolved.map(t=>t.closed))));
+const avg = past.length ? past.reduce((a,w)=>a+w.count,0)/past.length : 0;
+
+// ---------- Tooltip ----------
+const tip = document.getElementById("tip");
+function showTip(e,html){ tip.innerHTML=html; tip.style.opacity=1; tip.style.left=Math.min(e.clientX+12, innerWidth-270)+"px"; tip.style.top=(e.clientY+12)+"px"; }
+function hideTip(){ tip.style.opacity=0; }
+
+// ---------- Header + KPIs ----------
+document.getElementById("subtitle").textContent =
+  `${D.user?"usuario: "+D.user+" · ":""}Semana del ${fmtDay(thisWk)} al ${fmtDay(thisWk+6*DAY)} · datos de ClickUp actualizados ${new Date(D.synced_at).toLocaleString("es-MX",{dateStyle:"medium",timeStyle:"short"})}`;
+
+function delta(a,b,unit=""){ if(b==null) return ""; const d=a-b; if(d===0) return `igual que la semana pasada`; return `<span class="${d>0?"up":"down"}">${d>0?"▲":"▼"} ${Math.abs(d)}${unit}</span> vs semana pasada (${b})`; }
+const med4 = median(resolved.filter(t=>t.closed>=thisWk-28*DAY).map(daysToClose));
+const tdWeek = (D.timedoctor||[]).filter(e=>{const ms=Date.parse(e.date+"T12:00:00Z")-TZ_OFFSET_H*36e5; return ms>=thisWk && ms<thisWk+7*DAY;}).reduce((a,e)=>a+e.seconds,0);
+const kpis = [
+  ["Resueltos esta semana", cur.count, delta(cur.count, prev.count)],
+  ["Puntos de producción", cur.points, delta(cur.points, prev.points)],
+  ["Promedio semanal", past.length?avg.toFixed(1):"–", past.length?`últimas ${past.length} semanas cerradas`:"aún sin semanas anteriores"],
+  ["Días para cerrar (mediana)", med4==null?"–":med4.toFixed(1), "tickets cerrados en las últimas 4 semanas"],
+  ["Abiertos en tu bandeja", open.length, `${open.filter(t=>now-t.created>14*DAY).length} con más de 14 días`],
+  ["Horas esta semana", (D.timedoctor||[]).length ? (tdWeek/3600).toFixed(1) : "–", (D.timedoctor||[]).length ? "Time Doctor" : "conecta Time Doctor abajo"],
+];
+document.getElementById("kpis").innerHTML = kpis.map(([l,v,n])=>`<div class="card kpi"><div class="label">${l}</div><div class="value">${v}</div><div class="note">${n}</div></div>`).join("");
+
+// ---------- Weekly bar chart ----------
+let metric = "count";
+function drawWeekly(){
+  const W=640,H=230,m={t:22,r:8,b:26,l:30}, iw=W-m.l-m.r, ih=H-m.t-m.b;
+  const max = Math.max(4, ...weeks.map(w=>w[metric]));
+  const nice = Math.ceil(max/4)*4, step=nice/4;
+  const bw = iw/weeks.length, bar = Math.min(44, bw*0.62);
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Tickets resueltos por semana">`;
+  for(let v=0; v<=nice; v+=step){ const y=m.t+ih-ih*v/nice; s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="var(--grid)"/><text x="${m.l-6}" y="${y+4}" text-anchor="end">${v}</text>`; }
+  const goal = +goalInput.value;
+  if(metric==="count" && goal){ const y=m.t+ih-ih*Math.min(goal,nice)/nice; s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="var(--text-3)" stroke-dasharray="4 4"/><text x="${m.l+4}" y="${y-5}">meta ${goal}</text>`; }
+  weeks.forEach((w,i)=>{
+    const v=w[metric], h=ih*v/nice, x=m.l+i*bw+(bw-bar)/2, y=m.t+ih-h, r=Math.min(4,h);
+    const fill = w.current ? "var(--accent)" : "var(--accent-soft)";
+    if(h>0) s+=`<path class="wb" style="--i:${i}" d="M${x},${m.t+ih} V${y+r} Q${x},${y} ${x+r},${y} H${x+bar-r} Q${x+bar},${y} ${x+bar},${y+r} V${m.t+ih} Z" fill="${fill}"/>`;
+    if(w.current || i===weeks.length-2 || v===Math.max(...weeks.map(z=>z[metric]))) s+=`<text x="${x+bar/2}" y="${y-6}" text-anchor="middle" style="fill:var(--text);font-weight:600">${v}</text>`;
+    s+=`<text x="${x+bar/2}" y="${H-8}" text-anchor="middle">${w.current?"esta sem.":fmtDay(w.ws)}</text>`;
+    s+=`<rect x="${m.l+i*bw}" y="${m.t}" width="${bw}" height="${ih}" fill="transparent" data-i="${i}"/>`;
+  });
+  s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${m.t+ih}" y2="${m.t+ih}" stroke="var(--line)"/></svg>`;
+  const el=document.getElementById("weekly"); el.innerHTML=s;
+  el.querySelectorAll("rect[data-i]").forEach(r=>{
+    const w=weeks[+r.dataset.i];
+    r.addEventListener("mousemove",e=>showTip(e,`<b>Semana del ${fmtDay(w.ws)}</b>${w.current?" (en curso)":""}<br>${w.count} tickets · ${w.points} puntos${w.list.length?"<br>"+w.list.slice(0,6).map(t=>t.id).join(", ")+(w.list.length>6?"…":""):""}`));
+    r.addEventListener("mouseleave",hideTip);
+  });
+  document.getElementById("weeklyTable").innerHTML = `<table><tr><th>Semana</th><th class="num">Tickets</th><th class="num">Puntos</th></tr>${weeks.map(w=>`<tr><td>${fmtDay(w.ws)}${w.current?" (en curso)":""}</td><td class="num">${w.count}</td><td class="num">${w.points}</td></tr>`).join("")}</table>`;
+}
+document.querySelectorAll(".seg button").forEach(b=>b.onclick=()=>{metric=b.dataset.metric; document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-pressed",x===b)); drawWeekly();});
+
+// ---------- Goal + days ----------
+const goalInput=document.getElementById("goalInput");
+goalInput.value = localStorage.getItem("pulse.goal") || Math.max(5, Math.round(avg));
+function drawGoal(){
+  const g=+goalInput.value||1, pct=Math.min(100,Math.round(cur.count/g*100));
+  const dow=(local(now).getUTCDay()-WEEK_START+7)%7, workLeft=Math.max(0,[5,4,3,2,1,0,0][dow]);
+  const left=Math.max(0,g-cur.count);
+  document.getElementById("goalBox").innerHTML = `<div style="font-size:26px;font-weight:650">${cur.count} <span class="sub" style="font-size:14px">de ${g} tickets</span></div>
+   <div class="bar"><i style="width:${pct}%"></i></div>
+   <div class="sub">${left===0?"Meta cumplida esta semana.":`Te faltan ${left}${workLeft?` · ${workLeft} día(s) hábil(es) restantes`:""}.`}</div>`;
+  localStorage.setItem("pulse.goal",g); drawWeekly();
+}
+goalInput.oninput=drawGoal;
+(function drawDays(){
+  const names=["Dom","Lun","Mar","Mié","Jue","Vie","Sáb"], c=Array(7).fill(0);
+  cur.list.forEach(t=>c[(local(t.closed).getUTCDay()-WEEK_START+7)%7]++);
+  const mx=Math.max(1,...c);
+  document.getElementById("days").innerHTML = c.map((v,i)=>`<div class="hbar"><span class="t">${names[(i+WEEK_START)%7]}</span><span class="b"><i style="width:${v/mx*100}%"></i></span><span class="n">${v}</span></div>`).join("");
+})();
+
+// ---------- Breakdowns (últimas WEEKS_SHOWN semanas) ----------
+const windowList = weeks.flatMap(w=>w.list);
+function hbars(id, keyFn, labels={}, top=7){
+  const c={}; windowList.forEach(t=>{const k=keyFn(t)||"Sin etiqueta"; c[k]=(c[k]||0)+1;});
+  let e=Object.entries(c).sort((a,b)=>b[1]-a[1]);
+  if(e.length>top){ const rest=e.slice(top-1).reduce((a,x)=>a+x[1],0); e=[...e.slice(0,top-1),["Otros",rest]]; }
+  const mx=Math.max(1,...e.map(x=>x[1]));
+  document.getElementById(id).innerHTML = e.length ? e.map(([k,v])=>`<div class="hbar" title="${esc(labels[k]||k)}: ${v}"><span class="t">${esc(labels[k]||k)}</span><span class="b"><i style="width:${v/mx*100}%"></i></span><span class="n">${v}</span></div>`).join("") + `<div class="sub" style="margin-top:6px">Últimas ${WEEKS_SHOWN} semanas · ${windowList.length} tickets</div>` : `<p class="empty">Sin datos.</p>`;
+}
+hbars("byType", t=>tagOf(t,"tipo-"), TYPE_LABEL);
+hbars("byCat", t=>tagOf(t,"cat-"), CAT_LABEL);
+hbars("byClient", client);
+
+// ---------- This week list ----------
+document.getElementById("thisWeek").innerHTML = cur.list.length ? `<table><tr><th>Ticket</th><th>Cerrado</th><th class="num">Días</th></tr>${
+  [...cur.list].sort((a,b)=>b.closed-a.closed).map(t=>`<tr class="${FRESH.has(t.id)?"fresh":""}"><td><a href="${url(t)}" target="_blank" rel="noopener">${t.id}</a> ${esc(t.name)} <span class="pill">${TYPE_LABEL[tagOf(t,"tipo-")]||"—"}</span></td><td>${local(t.closed).toLocaleDateString("es-MX",{timeZone:"UTC",weekday:"short",day:"numeric"})}</td><td class="num">${daysToClose(t).toFixed(1)}</td></tr>`).join("")}</table>` : `<p class="empty">Aún no cierras tickets esta semana.</p>`;
+
+// ---------- Pipeline ----------
+(function(){
+  const order=["in progress","q&a","completion review","waiting on client"], g={};
+  open.forEach(t=>(g[t.status]=g[t.status]||[]).push(t));
+  const keys=Object.keys(g).sort((a,b)=>(order.indexOf(a)+99)%99-(order.indexOf(b)+99)%99);
+  document.getElementById("pipeline").innerHTML = keys.map(k=>`<div class="status-group"><h3>${esc(k)} · ${g[k].length}</h3>${
+    g[k].sort((a,b)=>a.created-b.created).map(t=>{const age=Math.floor((now-t.created)/DAY); return `<div style="font-size:13px;margin:3px 0"><a href="${url(t)}" target="_blank" rel="noopener">${t.id}</a> ${esc(client(t))} <span class="pill ${age>14?"old":""}">${age} d</span></div>`;}).join("")}</div>`).join("") || `<p class="empty">Bandeja vacía.</p>`;
+})();
+
+// ---------- Time Doctor ----------
+(function(){
+  const E=D.timedoctor||[], el=document.getElementById("td");
+  if(!E.length){ el.innerHTML=`<p class="empty">Todavía no hay datos. En Time Doctor exporta un reporte de horas a CSV, guárdalo en <code>data/timedoctor/</code> y corre <code>python3 pulse.py td</code>. Si el nombre de la tarea incluye <code>TKT-12345</code>, Pulse calcula las horas por ticket.</p><div class="btns" style="margin-top:10px"><button class="btn-primary" onclick="drawer.classList.add('open')">Subir CSV de Time Doctor</button></div>`; return; }
+  const byDay={}; E.forEach(e=>byDay[e.date]=(byDay[e.date]||0)+e.seconds);
+  const days=[]; for(let i=13;i>=0;i--){ const k=dayKey(now-i*DAY); days.push([k,(byDay[k]||0)/3600]); }
+  const mx=Math.max(1,...days.map(d=>d[1]));
+  const byT={}; E.filter(e=>e.ticket).forEach(e=>byT[e.ticket]=(byT[e.ticket]||0)+e.seconds);
+  const tk=Object.entries(byT).sort((a,b)=>b[1]-a[1]).slice(0,10);
+  const totalT = resolved.filter(t=>byT[t.id]); const hpt = totalT.length? totalT.reduce((a,t)=>a+byT[t.id],0)/3600/totalT.length : null;
+  el.innerHTML = `<div class="grid two"><div><div class="sub" style="margin-bottom:6px">Horas por día · últimos 14 días</div>${days.map(([k,h])=>`<div class="hbar"><span class="t">${new Date(k+"T12:00:00Z").toLocaleDateString("es-MX",{timeZone:"UTC",weekday:"short",day:"numeric"})}</span><span class="b"><i style="width:${h/mx*100}%"></i></span><span class="n">${h?h.toFixed(1):""}</span></div>`).join("")}</div>
+   <div><div class="sub" style="margin-bottom:6px">Horas por ticket${hpt?` · promedio ${hpt.toFixed(1)} h por ticket resuelto`:""}</div>${tk.length?`<table>${tk.map(([id,s])=>`<tr><td>${id}</td><td class="num">${(s/3600).toFixed(1)} h</td></tr>`).join("")}</table>`:`<p class="empty">Ninguna tarea de Time Doctor menciona un TKT-xxxxx.</p>`}</div></div>`;
+})();
+
+document.getElementById("footnote").textContent = `Resuelto = estado cerrado en ClickUp (cancelados no cuentan). Puntos: quick edit 1, fix bug 2, config 2, optimización 3, build 3, emergencia 3. Semanas de domingo a sábado, hora de CDMX. Fuente: ${D.source||"ClickUp"}.`;
+// ---------- Personalización ----------
+const THEMES=[["tokyo-night","Tokyo Night"],["tokyo-storm","Tokyo Storm"],["catppuccin","Catppuccin"],["dracula","Dracula"],["matrix","Matrix"],["tokyo-day","Tokyo Day"],["paper","Paper (claro)"]];
+const PREF_KEY="pulse.prefs", root=document.documentElement;
+const prefs=Object.assign({auto:0,theme:"tokyo-night",accent:null,font:"mono",radius:14,glow:false,scan:false,boot:true},JSON.parse(localStorage.getItem(PREF_KEY)||"{}"));
+function applyPrefs(){
+  root.dataset.theme=prefs.theme;
+  prefs.accent?root.style.setProperty("--accent",prefs.accent):root.style.removeProperty("--accent");
+  root.style.setProperty("--radius",prefs.radius+"px");
+  document.body.classList.toggle("sans",prefs.font==="sans");
+  document.body.classList.toggle("glow",prefs.glow);
+  document.body.classList.toggle("scan",prefs.scan);
+  localStorage.setItem(PREF_KEY,JSON.stringify(prefs));
+  document.querySelectorAll(".swatch").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===prefs.theme));
+  accentPick.value=prefs.accent||getComputedStyle(root).getPropertyValue("--accent").trim();
+}
+const themesEl=document.getElementById("themes");
+THEMES.forEach(([id,name])=>{
+  const b=document.createElement("button"); b.className="swatch"; b.dataset.t=id;
+  const probe=document.createElement("div"); probe.dataset.theme=id; document.body.appendChild(probe);
+  const cs=getComputedStyle(probe), cols=["--bg","--surface-2","--accent","--accent-2","--good"].map(v=>cs.getPropertyValue(v).trim()); probe.remove();
+  b.innerHTML=`<span>${cols.map(c=>`<i style="background:${c};border:1px solid var(--line)"></i>`).join("")}</span>${name}`;
+  b.onclick=()=>{prefs.theme=id;prefs.accent=null;applyPrefs();};
+  themesEl.appendChild(b);
+});
+const accentPick=document.getElementById("accentPick");
+accentPick.oninput=e=>{prefs.accent=e.target.value;applyPrefs();};
+document.getElementById("accentReset").onclick=()=>{prefs.accent=null;applyPrefs();};
+const fontPick=document.getElementById("fontPick"), radiusPick=document.getElementById("radiusPick"), glowPick=document.getElementById("glowPick"), scanPick=document.getElementById("scanPick");
+fontPick.value=prefs.font; radiusPick.value=prefs.radius; glowPick.checked=prefs.glow; scanPick.checked=prefs.scan;
+fontPick.onchange=()=>{prefs.font=fontPick.value;applyPrefs();};
+radiusPick.oninput=()=>{prefs.radius=+radiusPick.value;applyPrefs();};
+glowPick.onchange=()=>{prefs.glow=glowPick.checked;applyPrefs();};
+scanPick.onchange=()=>{prefs.scan=scanPick.checked;applyPrefs();};
+const bootPick=document.getElementById("bootPick"); bootPick.checked=prefs.boot!==false; bootPick.onchange=()=>{prefs.boot=bootPick.checked;applyPrefs();};
+const drawer=document.getElementById("drawer");
+document.getElementById("openSettings").onclick=()=>drawer.classList.add("open");
+document.getElementById("closeSettings").onclick=()=>drawer.classList.remove("open");
+addEventListener("keydown",e=>{if(e.key==="Escape"){drawer.classList.remove("open"); if(!syncing) $("consoleWrap").classList.remove("open");}});
+applyPrefs();
+drawGoal();
+
+// ---------- Cuenta, sync y Time Doctor (requiere: python3 pulse.py serve) ----------
+const SRV = window.PULSE_SERVER, $ = id=>document.getElementById(id);
+const toast=(t,ms=2600)=>{const e=$("toast"); e.textContent=t; e.classList.add("show"); clearTimeout(e._t); e._t=setTimeout(()=>e.classList.remove("show"),ms);};
+async function api(path,opt={}){
+  const r=await fetch(path,{...opt,headers:{"X-Pulse":SRV.secret,...(opt.headers||{})}});
+  const j=await r.json().catch(()=>({error:`HTTP ${r.status}`}));
+  if(!r.ok) throw new Error(j.error||`HTTP ${r.status}`); return j;
+}
+const autoPick=$("autoPick"); autoPick.value=String(prefs.auto||0);
+function setDot(c){ $("connDot").className="dot "+c; }
+async function refreshAccount(){
+  const box=$("account"), td=$("tdBox");
+  if(!SRV){
+    box.innerHTML=`<p class="empty">Estás viendo la versión de solo lectura. Para conectar tu cuenta y sincronizar desde aquí, abre una terminal y corre:<br><code>python3 ~/Documents/pulse/pulse.py serve</code></p>`;
+    td.innerHTML=""; autoPick.disabled=true; $("syncBtn").disabled=true; return;
+  }
+  let st; try{ st=await api("/api/status"); }catch(e){ box.innerHTML=`<p class="msg err">${esc(e.message)}</p>`; setDot("err"); return; }
+  if(st.user){
+    setDot("on");
+    box.innerHTML=`<div>Conectado como <b style="color:var(--text)">${esc(st.user.name)}</b><br><span class="sub">${esc(st.user.email||"")}</span></div>
+      <div class="btns"><button class="btn-primary" id="syncNow">Sincronizar ahora</button><button class="icon-btn" id="logout">Desconectar</button></div><div class="msg" id="acctMsg"></div>`;
+    $("syncNow").onclick=doSync;
+    $("logout").onclick=async()=>{ await api("/api/logout",{method:"POST"}); toast("Cuenta desconectada"); refreshAccount(); };
+  } else {
+    setDot(st.error?"err":"");
+    box.innerHTML=`${st.error?`<p class="msg err">${esc(st.error)}</p>`:""}
+      <div>Pega tu token personal de ClickUp <span class="sub">(ClickUp → avatar → Settings → Apps → API Token)</span>.</div>
+      <input type="password" id="tokenIn" placeholder="pk_..." autocomplete="off" spellcheck="false">
+      <div class="btns"><button class="btn-primary" id="connect">Conectar</button></div>
+      <div class="sub" style="margin-top:6px">Se guarda en el llavero de tu Mac, no en este navegador.</div><div class="msg" id="acctMsg"></div>`;
+    $("connect").onclick=async()=>{
+      const b=$("connect"), m=$("acctMsg"); b.disabled=true; m.className="msg"; m.textContent="Verificando…";
+      try{ const r=await api("/api/token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:$("tokenIn").value})});
+        $("tokenIn").value=""; toast(`Conectado como ${r.user.name}. Sincronizando…`); await refreshAccount(); doSync();
+      }catch(e){ m.className="msg err"; m.textContent=e.message; b.disabled=false; }
+    };
+  }
+  td.innerHTML=`<div>${st.td_files.length?`Archivos: ${st.td_files.map(esc).join(", ")}`:"Sin archivos todavía. Exporta tu reporte de horas en Time Doctor y súbelo aquí."}</div>
+    <div class="btns"><label class="btn-primary" style="margin:0;text-transform:none;letter-spacing:0;font-size:12px;color:var(--on-accent)">Subir CSV<input type="file" id="tdFile" accept=".csv,text/csv" multiple hidden></label>${st.td_files.length?`<button class="icon-btn" id="tdClear">Borrar datos</button>`:""}</div><div class="msg" id="tdMsg"></div>`;
+  $("tdFile").onchange=async e=>{
+    const m=$("tdMsg"); m.className="msg"; m.textContent="Importando…";
+    try{ let r; for(const f of e.target.files){ r=await api("/api/timedoctor",{method:"POST",headers:{"X-Filename":f.name,"Content-Type":"text/csv"},body:await f.arrayBuffer()}); }
+      toast(`Time Doctor: ${r.timedoctor} registros`); setTimeout(()=>location.reload(),600);
+    }catch(err){ m.className="msg err"; m.textContent=err.message; }
+  };
+  if($("tdClear")) $("tdClear").onclick=async()=>{ await api("/api/timedoctor/clear",{method:"POST"}); toast("Datos de Time Doctor borrados"); setTimeout(()=>location.reload(),600); };
+}
+const REDUCED=matchMedia("(prefers-reduced-motion: reduce)").matches;
+let syncing=false;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const SPIN="⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏";
+function term(){
+  const out=$("consoleOut"), prog=$("consoleProg"); let spinT=null;
+  return {
+    open(){ out.innerHTML=""; prog.className="progress"; $("consoleWrap").classList.add("open"); },
+    close(){ $("consoleWrap").classList.remove("open"); },
+    async type(txt,cls="hl"){ const sp=document.createElement("span"); sp.className=cls; out.appendChild(sp);
+      for(const ch of txt){ sp.textContent+=ch; await sleep(REDUCED?0:14); } out.append("\n"); },
+    line(html){ out.insertAdjacentHTML("beforeend",html+"\n"); },
+    spin(txt){ const sp=document.createElement("span"); out.appendChild(sp); out.append("\n"); let i=0;
+      const tick=()=>{ sp.innerHTML=`<span class="hl">${SPIN[i++%SPIN.length]}</span> ${txt}`; }; tick(); spinT=setInterval(tick,80);
+      return (html)=>{ clearInterval(spinT); sp.innerHTML=html; }; },
+    done(ok){ prog.className="progress "+(ok?"done":"fail"); },
+  };
+}
+async function doSync(opts={}){
+  if(!SRV||syncing) return; syncing=true; setDot("busy");
+  const btn=$("syncBtn"); btn.disabled=true; btn.classList.add("syncing");
+  const quiet=opts.quiet, T=term(), before=new Set(resolved.map(t=>t.id));
+  try{
+    if(!quiet){ T.open(); await T.type(`$ pulse sync --user "${D.user||"?"}"`); }
+    const stop = quiet?null:T.spin("conectando con ClickUp y descargando tickets…");
+    const t0=performance.now();
+    const r=await api("/api/sync",{method:"POST"});
+    const secs=((performance.now()-t0)/1000).toFixed(1);
+    const nd=await api("/api/data");
+    const fresh=nd.tickets.filter(t=>t.status_type==="closed"&&t.closed&&!before.has(t.id));
+    if(!quiet){
+      stop(`<span class="ok">✓</span> ClickUp: <b>${r.tickets}</b> tickets <span class="dim">(${secs}s)</span>`); await sleep(220);
+      T.line(r.timedoctor?`<span class="ok">✓</span> Time Doctor: <b>${r.timedoctor}</b> registros`:`<span class="dim">· Time Doctor: sin archivos</span>`); await sleep(220);
+      if(fresh.length){ T.line(`<span class="ok">+</span> <b>${fresh.length}</b> resuelto(s) nuevo(s):`);
+        for(const t of fresh.slice(0,6)){ T.line(`  <span class="hl">${t.id}</span> <span class="dim">${esc(t.name.slice(0,48))}</span>`); await sleep(120); }
+        if(fresh.length>6) T.line(`  <span class="dim">… y ${fresh.length-6} más</span>`);
+      } else T.line(`<span class="dim">= sin tickets resueltos nuevos</span>`);
+      await sleep(220); T.line(`<span class="ok">✓</span> dashboard regenerado`); T.done(true);
+      await sleep(250); T.line(`<span class="dim">recargando</span> <span class="caret"></span>`); await sleep(900);
+    }
+    sessionStorage.setItem("pulse.fresh",JSON.stringify(fresh.map(t=>t.id)));
+    sessionStorage.setItem("pulse.toast",fresh.length?`+${fresh.length} tickets resueltos nuevos`:`Sincronizado: ${r.tickets} tickets`);
+    location.reload();
+  }catch(e){
+    if(quiet){ toast("Error al sincronizar: "+e.message,5000); }
+    else { T.line(`<span class="err">✗ error:</span> ${esc(e.message)}`); T.done(false); T.line(`<span class="dim">presiona Esc o haz clic fuera para cerrar</span>`); }
+    setDot("err");
+  }finally{ syncing=false; btn.disabled=false; btn.classList.remove("syncing"); }
+}
+$("consoleWrap").onclick=e=>{ if(e.target.id==="consoleWrap"&&!syncing) $("consoleWrap").classList.remove("open"); };
+$("syncBtn").onclick=()=>{ if(!SRV){ drawer.classList.add("open"); return; } doSync(); };
+let autoTimer=null;
+function setupAuto(){ clearInterval(autoTimer); if(SRV&&prefs.auto) autoTimer=setInterval(()=>doSync({quiet:true}),prefs.auto*60e3); }
+autoPick.onchange=()=>{ prefs.auto=+autoPick.value; applyPrefs(); setupAuto(); toast(prefs.auto?`Sincronización cada ${prefs.auto} min`:"Sincronización automática apagada"); };
+if(sessionStorage.getItem("pulse.toast")){ toast(sessionStorage.getItem("pulse.toast")); sessionStorage.removeItem("pulse.toast"); }
+refreshAccount(); setupAuto();
+
+// ---------- Animación de números ----------
+const REDUCED_MQ = matchMedia("(prefers-reduced-motion: reduce)").matches;
+function countUp(root){
+  if(REDUCED_MQ) return;
+  root.querySelectorAll(".kpi .value").forEach(el=>{
+    if(el.dataset.target===undefined) el.dataset.target=el.textContent.trim();   // guarda el valor real una sola vez
+    const txt=el.dataset.target, n=parseFloat(txt); if(isNaN(n)) return;
+    const dec=(txt.split(".")[1]||"").length, t0=performance.now(), dur=900, run=(el._cu=(el._cu||0)+1);
+    const step=now=>{ if(run!==el._cu) return; const k=Math.max(0,Math.min(1,(now-t0)/dur)), e=1-Math.pow(1-k,3); el.textContent=(n*e).toFixed(dec); if(k<1) requestAnimationFrame(step); else el.textContent=txt; };
+    requestAnimationFrame(step);
+  });
+}
+
+// ---------- Tickets ----------
+const typeFilter=$("typeFilter");
+typeFilter.innerHTML=`<option value="">Todos los tipos</option>`+Object.entries(TYPE_LABEL).map(([k,v])=>`<option value="${k}">${v}</option>`).join("");
+let stSel="all";
+document.querySelectorAll("#stFilter button").forEach(b=>b.onclick=()=>{stSel=b.dataset.s; document.querySelectorAll("#stFilter button").forEach(x=>x.setAttribute("aria-pressed",x===b)); drawTickets();});
+function stClass(t){ return t.status_type==="closed"?"closed":/waiting/.test(t.status)?"wait":"open"; }
+function drawTickets(){
+  const q=$("q").value.trim().toLowerCase(), ty=typeFilter.value, sort=$("sortBy").value;
+  let L=D.tickets.filter(t=>{
+    if(t.status_type==="done") return false;                       // cancelados fuera
+    if(stSel==="open"&&t.status_type==="closed") return false;
+    if(stSel==="closed"&&t.status_type!=="closed") return false;
+    if(ty&&tagOf(t,"tipo-")!==ty) return false;
+    return !q || `${t.id} ${t.name} ${t.status} ${(t.tags||[]).join(" ")}`.toLowerCase().includes(q);
+  });
+  const age=t=>((t.closed||now)-t.created);
+  L.sort({recent:(a,b)=>b.created-a.created, closed:(a,b)=>(b.closed||0)-(a.closed||0), age:(a,b)=>age(b)-age(a), client:(a,b)=>client(a).localeCompare(client(b))}[sort]);
+  $("tCount").textContent=`${L.length} ticket(s)`;
+  const fd=ms=>ms?local(ms).toLocaleDateString("es-MX",{timeZone:"UTC",day:"numeric",month:"short"}):"—";
+  $("tTable").innerHTML=L.length?`<table><tr><th>Ticket</th><th>Cliente</th><th>Tipo</th><th>Estado</th><th>Creado</th><th>Cerrado</th><th class="num">Días</th></tr>${
+    L.map(t=>`<tr class="${FRESH.has(t.id)?"fresh":""}"><td><a href="${url(t)}" target="_blank" rel="noopener">${t.id}</a><div class="sub">${esc(t.name.split(":").slice(1).join(":").trim()||t.name)}</div></td><td>${esc(client(t))}</td><td><span class="pill">${TYPE_LABEL[tagOf(t,"tipo-")]||"—"}</span></td><td><span class="st ${stClass(t)}">${esc(t.status)}</span></td><td>${fd(t.created)}</td><td>${fd(t.closed)}</td><td class="num">${(age(t)/DAY).toFixed(1)}</td></tr>`).join("")}</table>`
+    :`<p class="empty">Nada coincide con esos filtros.</p>`;
+}
+$("q").oninput=drawTickets; typeFilter.onchange=drawTickets; $("sortBy").onchange=drawTickets;
+
+// ---------- Logros ----------
+function computeAchievements(){
+  const byDay={}; resolved.forEach(t=>{const k=dayKey(t.closed); byDay[k]=(byDay[k]||0)+1;});
+  const byWeek={}; resolved.forEach(t=>{const k=weekStart(t.closed); (byWeek[k]=byWeek[k]||[]).push(t);});
+  const maxDay=Math.max(0,...Object.values(byDay)), maxWeek=Math.max(0,...Object.values(byWeek).map(a=>a.length));
+  const maxClientsWeek=Math.max(0,...Object.values(byWeek).map(a=>new Set(a.map(client)).size));
+  const fastest=Math.min(Infinity,...resolved.map(t=>t.closed-t.created));
+  const fires=resolved.filter(t=>t.priority==="urgent"||tagOf(t,"tipo-")==="tipo-emergencia").length;
+  const oldOpen=open.filter(t=>now-t.created>14*DAY).length;
+  const first=resolved.length?Math.min(...resolved.map(t=>t.closed)):null;
+  const A=[
+    ["first","Primer commit","Resuelve tu primer ticket.",resolved.length,1,"›_"],
+    ["w5","Calentando motores","5 tickets en una semana.",maxWeek,5,"5"],
+    ["w10","Doble dígito","10 tickets en una semana.",maxWeek,10,"10"],
+    ["w20","Modo bestia","20 tickets en una semana.",maxWeek,20,"20"],
+    ["d5","Día productivo","5 tickets en un mismo día.",maxDay,5,"⚡"],
+    ["d8","Día épico","8 tickets en un mismo día.",maxDay,8,"✦"],
+    ["fast","Rayo","Cierra un ticket menos de 4 h después de creado.",fastest<4*36e5?1:0,1,"ϟ"],
+    ["fire","Bombero","Resuelve 3 tickets urgentes o de emergencia.",fires,3,"▲"],
+    ["clients","Multicliente","Atiende 8 clientes distintos en una semana.",maxClientsWeek,8,"◎"],
+    ["inbox","Bandeja al día","Ningún ticket abierto con más de 14 días.",open.length&&oldOpen===0?1:0,1,"✓"],
+    ["t50","Medio centenar","50 tickets resueltos en total.",resolved.length,50,"50"],
+    ["t100","Centurión","100 tickets resueltos en total.",resolved.length,100,"C"],
+  ].map(([id,title,desc,val,goal,icon])=>({id,title,desc,val:Math.min(val,goal),goal,icon,won:val>=goal}));
+  // racha: días hábiles seguidos con al menos un cierre (hoy no rompe la racha si aún no cierras)
+  let streak=0, d=new Date(local(now)); d.setUTCHours(12,0,0,0);
+  const key=x=>x.toISOString().slice(0,10), isWork=x=>x.getUTCDay()%6!==0;
+  if(!byDay[key(d)]) d.setUTCDate(d.getUTCDate()-1);
+  for(let guard=0;guard<400;guard++){ if(!isWork(d)){ d.setUTCDate(d.getUTCDate()-1); continue; } if(byDay[key(d)]){ streak++; d.setUTCDate(d.getUTCDate()-1);} else break; }
+  return {A,streak,first};
+}
+function drawAchievements(){
+  const {A,streak}=computeAchievements(), won=A.filter(a=>a.won);
+  $("streak").innerHTML=`<div class="streak"><b>${streak}</b><span>día(s) hábil(es) seguidos cerrando tickets</span></div><p class="sub">${streak?"Cierra al menos un ticket el siguiente día hábil para mantenerla.":"Cierra un ticket hoy para empezar una racha."}</p>`;
+  $("achSummary").innerHTML=`<div style="font-size:26px;font-weight:700">${won.length} <span class="sub" style="font-size:14px">de ${A.length} desbloqueados</span></div><div class="bar"><i style="width:${won.length/A.length*100}%"></i></div>`;
+  $("achGrid").innerHTML=A.map(a=>`<div class="card ach ${a.won?"won":""}"><div class="medal">${a.icon}</div><div style="flex:1"><h4>${a.title}</h4><p>${a.desc}</p>${a.won?`<span class="when">✓ desbloqueado</span>`:`<div class="bar"><i style="width:${a.val/a.goal*100}%"></i></div><p>${a.val} / ${a.goal}</p>`}</div></div>`).join("");
+  // nuevos desbloqueos
+  const seen=new Set(JSON.parse(localStorage.getItem("pulse.ach")||"null")||[]);
+  const firstRun=localStorage.getItem("pulse.ach")===null;
+  const nuevos=won.filter(a=>!seen.has(a.id));
+  localStorage.setItem("pulse.ach",JSON.stringify(won.map(a=>a.id)));
+  if(nuevos.length&&!firstRun){ $("achBadge").classList.add("on"); setTimeout(()=>toast(`★ Logro desbloqueado: ${nuevos.map(a=>a.title).join(", ")}`,4500),1200); }
+}
+drawAchievements();
+
+// ---------- Navegación ----------
+const VIEWS=["resumen","tickets","tiempo","personaje","base","logros"];
+function show(v){
+  if(!VIEWS.includes(v)) v="resumen";
+  VIEWS.forEach(x=>$("v-"+x).classList.toggle("active",x===v));
+  document.querySelectorAll(".rail a").forEach(a=>a.dataset.v===v?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
+  const view=$("v-"+v); view.querySelectorAll(".card").forEach((c,i)=>c.style.setProperty("--i",i));
+  // reinicia animaciones al entrar a la vista
+  view.querySelectorAll(".card,.hbar .b i,.bar>i,.wb").forEach(el=>{el.style.animation="none"; el.offsetWidth; el.style.animation="";});
+  if(v==="resumen") countUp(view);
+  if(v==="tickets") drawTickets();
+  if(v==="logros") $("achBadge").classList.remove("on");
+  if(v==="personaje"&&window.drawRPG) window.drawRPG();
+  if(v==="base"&&window.drawBase) window.drawBase();
+  scrollTo({top:0});
+}
+addEventListener("hashchange",()=>show(location.hash.slice(1)));
+addEventListener("keydown",e=>{
+  if(e.target.matches("input,select,textarea")||e.metaKey||e.ctrlKey||e.altKey) return;
+  if(e.key>="1"&&e.key<=String(VIEWS.length)){ location.hash=VIEWS[+e.key-1]; }
+  else if(e.key==="s"){ $("syncBtn").click(); }
+  else if(e.key==="/"){ e.preventDefault(); location.hash="tickets"; setTimeout(()=>$("q").focus(),50); }
+});
+show(location.hash.slice(1));
+</script>
+<script src="rpg.js"></script>
+<script src="room.js"></script>
+</body>
+</html>

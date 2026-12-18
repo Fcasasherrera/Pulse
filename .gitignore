@@ -1,0 +1,8 @@
+# Datos de ClickUp / Time Doctor (información de clientes): se regeneran con el sync, nunca se suben
+data/
+site/data.js
+
+# Sistema
+.DS_Store
+__pycache__/
+*.pyc

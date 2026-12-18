@@ -1,0 +1,329 @@
+#!/usr/bin/env python3
+"""Pulse - your work rhythm.
+
+Uso:
+  python3 pulse.py sync      # baja tus tickets de ClickUp (necesita token, ver README)
+  python3 pulse.py td        # importa los CSV de Time Doctor en data/timedoctor/
+  python3 pulse.py build     # genera site/data.js con todo
+  python3 pulse.py all       # sync + td + build
+  python3 pulse.py open      # abre el sitio en el navegador (solo lectura)
+  python3 pulse.py serve     # dashboard completo: login, sync y Time Doctor desde la interfaz
+
+Solo usa la libreria estandar de Python (no hay que instalar nada).
+"""
+import csv, glob, json, os, re, secrets, subprocess, sys, threading, urllib.error, urllib.request, webbrowser
+from datetime import datetime, timezone
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+DATA = os.path.join(ROOT, "data")
+SITE = os.path.join(ROOT, "site")
+TICKETS = os.path.join(DATA, "tickets.json")
+TD_DIR = os.path.join(DATA, "timedoctor")
+TD_JSON = os.path.join(DATA, "timedoctor.json")
+KEYCHAIN_SERVICE = "pulse-clickup"
+API = "https://api.clickup.com/api/v2"
+
+
+# ---------- ClickUp ----------
+def clickup_token():
+    tok = os.environ.get("CLICKUP_TOKEN")
+    if tok:
+        return tok.strip()
+    try:
+        return subprocess.check_output(
+            ["security", "find-generic-password", "-s", KEYCHAIN_SERVICE, "-w"],
+            stderr=subprocess.DEVNULL, text=True).strip()
+    except Exception:
+        return None
+
+
+def save_token(token):
+    subprocess.run(["security", "add-generic-password", "-U", "-a", os.environ.get("USER", "pulse"),
+                    "-s", KEYCHAIN_SERVICE, "-w", token], check=True, capture_output=True)
+
+
+def delete_token():
+    subprocess.run(["security", "delete-generic-password", "-s", KEYCHAIN_SERVICE], capture_output=True)
+
+
+def whoami(token):
+    return get("/user", token)["user"]
+
+
+def get(path, token):
+    req = urllib.request.Request(API + path, headers={"Authorization": token})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.load(r)
+
+
+def sync():
+    token = clickup_token()
+    if not token:
+        raise RuntimeError("No hay token de ClickUp. Conectalo desde el dashboard (python3 pulse.py serve) "
+                           f'o con: security add-generic-password -a "$USER" -s {KEYCHAIN_SERVICE} -w')
+    me = get("/user", token)["user"]
+    teams = get("/team", token)["teams"]
+    out = []
+    for team in teams:
+        page = 0
+        while True:
+            q = (f"/team/{team['id']}/task?assignees[]={me['id']}&include_closed=true"
+                 f"&subtasks=true&page={page}")
+            res = get(q, token)
+            for t in res.get("tasks", []):
+                st = t.get("status") or {}
+                closed = t.get("date_closed") or t.get("date_done")
+                out.append({
+                    "id": t.get("custom_id") or t["id"],
+                    "name": t.get("name", ""),
+                    "url": t.get("url"),
+                    "status": st.get("status", ""),
+                    "status_type": st.get("type", ""),
+                    "priority": (t.get("priority") or {}).get("priority"),
+                    "tags": [g["name"] for g in t.get("tags", [])],
+                    "created": int(t["date_created"]),
+                    "closed": int(closed) if closed else None,
+                    "comments": None,
+                    "list": (t.get("list") or {}).get("name"),
+                })
+            if res.get("last_page", True) or not res.get("tasks"):
+                break
+            page += 1
+    json.dump({"synced_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+               "source": "ClickUp API", "user": me.get("username"),
+               "user_id": me.get("id"), "tickets": out},
+              open(TICKETS, "w"), ensure_ascii=False, indent=1)
+    print(f"ClickUp: {len(out)} tickets guardados")
+    return len(out)
+
+
+# ---------- Time Doctor (CSV exportado) ----------
+def parse_duration(v):
+    v = (v or "").strip().lower()
+    if not v:
+        return 0
+    m = re.fullmatch(r"(\d+):(\d{1,2})(?::(\d{1,2}))?", v)
+    if m:
+        h, mi, s = int(m[1]), int(m[2]), int(m[3] or 0)
+        return h * 3600 + mi * 60 + s
+    m = re.findall(r"(\d+(?:\.\d+)?)\s*([hms])", v)
+    if m:
+        return int(sum(float(n) * {"h": 3600, "m": 60, "s": 1}[u] for n, u in m))
+    try:
+        return int(float(v.replace(",", ".")) * 3600)  # horas decimales
+    except ValueError:
+        return 0
+
+
+def parse_date(v):
+    v = (v or "").strip()
+    for cand in (v, v.split(" ")[0], v[:10]):
+        for fmt in ("%Y-%m-%d", "%m/%d/%Y", "%d/%m/%Y", "%b %d, %Y", "%d %b %Y",
+                    "%Y-%m-%d %H:%M:%S", "%m/%d/%Y %H:%M", "%a, %b %d, %Y"):
+            try:
+                return datetime.strptime(cand, fmt).date().isoformat()
+            except ValueError:
+                pass
+    m = re.search(r"\d{4}-\d{2}-\d{2}", v)
+    return m.group(0) if m else None
+
+
+def pick(headers, *words):
+    for h in headers:
+        hl = h.lower()
+        if any(w in hl for w in words):
+            return h
+    return None
+
+
+def import_td():
+    files = sorted(glob.glob(os.path.join(TD_DIR, "*.csv")))
+    if not files:
+        print("Time Doctor: no hay CSV en data/timedoctor/ (se omite)")
+        return 0
+    rows = []
+    for f in files:
+        with open(f, newline="", encoding="utf-8-sig") as fh:
+            rd = csv.DictReader(fh)
+            hd = rd.fieldnames or []
+            c_date = pick(hd, "date", "fecha", "day", "start")
+            c_dur = pick(hd, "duration", "tracked", "total time", "time worked", "hours", "horas", "time")
+            c_task = pick(hd, "task", "tarea")
+            c_proj = pick(hd, "project", "proyecto")
+            if not (c_date and c_dur):
+                print(f"  ! {os.path.basename(f)}: no encontre columnas de fecha/duracion en {hd}")
+                continue
+            for r in rd:
+                d, s = parse_date(r.get(c_date)), parse_duration(r.get(c_dur))
+                if not d or not s:
+                    continue
+                task = (r.get(c_task) or "") if c_task else ""
+                tk = re.search(r"TKT-\d+", f"{task} {r.get(c_proj) or ''}", re.I)
+                rows.append({"date": d, "seconds": s, "task": task,
+                             "project": (r.get(c_proj) or "") if c_proj else "",
+                             "ticket": tk.group(0).upper() if tk else None})
+    # sin duplicados si exportas periodos que se enciman
+    uniq = {json.dumps(r, sort_keys=True): r for r in rows}
+    json.dump({"imported_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+               "entries": list(uniq.values())}, open(TD_JSON, "w"), ensure_ascii=False, indent=1)
+    print(f"Time Doctor: {len(uniq)} registros de {len(files)} archivo(s)")
+    return len(uniq)
+
+
+# ---------- Sitio ----------
+def build():
+    data = json.load(open(TICKETS))
+    data["timedoctor"] = json.load(open(TD_JSON))["entries"] if os.path.exists(TD_JSON) else []
+    with open(os.path.join(SITE, "data.js"), "w") as fh:
+        fh.write("window.PULSE = " + json.dumps(data, ensure_ascii=False) + ";\n")
+    print(f"Sitio listo: {os.path.join(SITE, 'index.html')}")
+
+
+# ---------- Servidor local (solo 127.0.0.1) ----------
+def serve(port=8765):
+    from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
+    lock = threading.Lock()
+    origin = f"http://127.0.0.1:{port}"
+    secret = secrets.token_urlsafe(24)   # se inyecta en la pagina; otras webs no lo conocen
+
+    class H(SimpleHTTPRequestHandler):
+        def __init__(self, *a, **k):
+            super().__init__(*a, directory=SITE, **k)
+
+        def log_message(self, fmt, *args):
+            pass
+
+        def send_json(self, code, obj):
+            body = json.dumps(obj, ensure_ascii=False).encode()
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def allowed(self):
+            return (self.headers.get("Host") == f"127.0.0.1:{port}"
+                    and self.headers.get("Origin") in (None, origin)
+                    and self.headers.get("X-Pulse") == secret)
+
+        def body(self, limit=20_000_000):
+            n = int(self.headers.get("Content-Length") or 0)
+            if n > limit:
+                raise ValueError("archivo demasiado grande")
+            return self.rfile.read(n)
+
+        def do_GET(self):
+            if self.headers.get("Host") != f"127.0.0.1:{port}":
+                return self.send_error(403)
+            path = self.path.split("?")[0]
+            if path in ("/", "/index.html"):
+                html = open(os.path.join(SITE, "index.html"), encoding="utf-8").read()
+                html = html.replace("<head>", f'<head>\n<script>window.PULSE_SERVER={{secret:"{secret}"}};</script>', 1)
+                b = html.encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                return self.wfile.write(b)
+            if path == "/data.js":
+                self.send_response(200)
+                self.send_header("Content-Type", "application/javascript; charset=utf-8")
+                self.send_header("Cache-Control", "no-store")
+                b = open(os.path.join(SITE, "data.js"), "rb").read()
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                return self.wfile.write(b)
+            if path == "/api/data":
+                if not self.allowed():
+                    return self.send_error(403)
+                return self.send_json(200, json.load(open(TICKETS)))
+            if path == "/api/status":
+                if not self.allowed():
+                    return self.send_error(403)
+                tok = clickup_token()
+                info = {"connected": bool(tok), "user": None, "td_files": sorted(
+                    os.path.basename(f) for f in glob.glob(os.path.join(TD_DIR, "*.csv")))}
+                if tok:
+                    try:
+                        u = whoami(tok)
+                        info["user"] = {"name": u.get("username"), "email": u.get("email")}
+                    except Exception as e:
+                        info["error"] = f"El token guardado no funciona ({e})"
+                return self.send_json(200, info)
+            if re.fullmatch(r"/[A-Za-z0-9_-]+\.(js|css|png|svg|ico|json|webmanifest)", path):
+                return super().do_GET()   # archivos estaticos de site/
+            return self.send_error(404)
+
+        def do_POST(self):
+            if not self.allowed():
+                return self.send_error(403)
+            path = self.path.split("?")[0]
+            try:
+                if path == "/api/token":
+                    tok = (json.loads(self.body(10_000) or b"{}").get("token") or "").strip()
+                    if not re.fullmatch(r"pk_[A-Za-z0-9_]+", tok):
+                        return self.send_json(400, {"error": "Eso no parece un token personal de ClickUp (empieza con pk_)."})
+                    try:
+                        u = whoami(tok)
+                    except urllib.error.HTTPError:
+                        return self.send_json(401, {"error": "ClickUp rechazo el token."})
+                    save_token(tok)
+                    return self.send_json(200, {"user": {"name": u.get("username"), "email": u.get("email")}})
+                if path == "/api/logout":
+                    delete_token()
+                    return self.send_json(200, {"ok": True})
+                if path == "/api/sync":
+                    with lock:
+                        n = sync()
+                        m = import_td()
+                        build()
+                    return self.send_json(200, {"tickets": n, "timedoctor": m})
+                if path == "/api/timedoctor":
+                    name = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(self.headers.get("X-Filename") or "")).lstrip(".") or "export.csv"
+                    if not name.lower().endswith(".csv"):
+                        name += ".csv"
+                    data = self.body()
+                    with lock:
+                        with open(os.path.join(TD_DIR, name), "wb") as fh:
+                            fh.write(data)
+                        m = import_td()
+                        build()
+                    return self.send_json(200, {"file": name, "timedoctor": m})
+                if path == "/api/timedoctor/clear":
+                    with lock:
+                        for f in glob.glob(os.path.join(TD_DIR, "*.csv")):
+                            os.remove(f)
+                        if os.path.exists(TD_JSON):
+                            os.remove(TD_JSON)
+                        build()
+                    return self.send_json(200, {"ok": True})
+            except Exception as e:
+                return self.send_json(500, {"error": str(e)})
+            return self.send_error(404)
+
+    srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+    print(f"Pulse corriendo en {origin}  (Ctrl+C para detener)")
+    webbrowser.open(origin)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+
+
+if __name__ == "__main__":
+    cmd = sys.argv[1] if len(sys.argv) > 1 else "build"
+    os.makedirs(TD_DIR, exist_ok=True)
+    if cmd in ("sync", "all"):
+        sync()
+    if cmd in ("td", "all"):
+        import_td()
+    if cmd in ("build", "all", "sync", "td"):
+        build()
+    if cmd == "serve":
+        build()
+        serve(int(sys.argv[2]) if len(sys.argv) > 2 else 8765)
+    if cmd == "open":
+        build()
+        subprocess.run(["open", os.path.join(SITE, "index.html")])
