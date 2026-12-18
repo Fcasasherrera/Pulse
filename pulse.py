@@ -8,12 +8,13 @@ Uso:
   python3 pulse.py all       # sync + td + build
   python3 pulse.py open      # igual que serve (el sitio compilado con Vite necesita servidor)
   python3 pulse.py serve     # dashboard completo: login, sync y Time Doctor desde la interfaz
+  python3 pulse.py start     # TODO en uno (= npm start): instala, compila, recompila al editar y sirve
 
 Solo usa la libreria estandar de Python. La interfaz (site/) se compila con Vite a dist/:
   npm install && npm run build   # una vez, y cada que cambie el codigo de site/
   npm run dev                    # opcional: Vite en caliente (sin login/sync, solo vista)
 """
-import csv, glob, json, os, re, secrets, subprocess, sys, threading, urllib.error, urllib.request, webbrowser
+import csv, glob, json, os, re, secrets, shutil, subprocess, sys, threading, time, urllib.error, urllib.request, webbrowser
 from datetime import datetime, timezone
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -319,6 +320,44 @@ def serve(port=8765):
         pass
 
 
+# ---------- Todo en uno: datos + Vite en modo watch + servidor ----------
+def node_env():
+    """PATH con Node: el del sistema o el de nvm (nvm no se carga fuera de la terminal)."""
+    env = dict(os.environ)
+    if not shutil.which("npm", path=env.get("PATH")):
+        bins = sorted(glob.glob(os.path.expanduser("~/.nvm/versions/node/*/bin")),
+                      key=lambda b: [int(x) for x in re.findall(r"\d+", b.split("/node/")[1])])
+        if not bins:
+            sys.exit("No encuentro Node.js. Instálalo (nvm install --lts) y vuelve a intentar.")
+        env["PATH"] = bins[-1] + os.pathsep + env.get("PATH", "")
+    return env
+
+
+def start(port=8765):
+    env = node_env()
+    if not os.path.isdir(os.path.join(ROOT, "node_modules")):
+        print("Instalando dependencias (solo la primera vez)…")
+        subprocess.run(["npm", "install"], cwd=ROOT, env=env, check=True)
+    build()
+    index = os.path.join(DIST, "index.html")
+    t0 = time.time()
+    # vite build --watch: compila ahora y otra vez cada que cambie algo en site/
+    watcher = subprocess.Popen(["npx", "vite", "build", "--watch", "--logLevel", "warn"], cwd=ROOT, env=env)
+    try:
+        while not (os.path.exists(index) and os.path.getmtime(index) >= t0 - 1):
+            if watcher.poll() is not None:
+                sys.exit("Vite no pudo compilar; revisa el error de arriba.")
+            time.sleep(0.2)
+        print("Interfaz compilada; se recompila sola al guardar cambios en site/ (recarga la página para verlos).")
+        serve(port)
+    finally:
+        watcher.terminate()
+        try:
+            watcher.wait(5)
+        except subprocess.TimeoutExpired:
+            watcher.kill()
+
+
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "build"
     os.makedirs(TD_DIR, exist_ok=True)
@@ -328,6 +367,8 @@ if __name__ == "__main__":
         import_td()
     if cmd in ("build", "all", "sync", "td"):
         build()
+    if cmd == "start":
+        start(int(sys.argv[2]) if len(sys.argv) > 2 else 8765)
     if cmd in ("serve", "open"):
         build()
         serve(int(sys.argv[2]) if len(sys.argv) > 2 else 8765)
