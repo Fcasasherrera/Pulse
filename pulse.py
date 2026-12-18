@@ -311,7 +311,13 @@ def serve(port=8765):
                 return self.send_json(500, {"error": str(e)})
             return self.send_error(404)
 
-    srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+    try:
+        srv = ThreadingHTTPServer(("127.0.0.1", port), H)
+    except OSError as e:
+        if e.errno != 48:   # 48 = puerto ocupado (macOS)
+            raise
+        sys.exit(f"El puerto {port} ya está en uso (¿otro Pulse abierto?). Ciérralo con Ctrl+C en su terminal,\n"
+                 f"o mira cuál es con: lsof -iTCP:{port} -sTCP:LISTEN   · O usa otro puerto: python3 pulse.py start {port+1}")
     print(f"Pulse corriendo en {origin}  (Ctrl+C para detener)")
     webbrowser.open(origin)
     try:
