@@ -2,6 +2,8 @@
 // Todo se calcula a partir de tus tickets (no se puede "farmear"); solo los retos resueltos se guardan en el navegador.
 (function(){
 "use strict";
+// Puente temporal de la migración (paso 1): datos y helpers del dashboard (app.ts).
+const {D, esc, resolved, show, computeAchievements, client, dayKey, pts, tagOf} = window.PulseApp;
 
 // ---------- Balance (ajústalo a tu gusto) ----------
 const XP_PER_POINT = 100;        // cada punto de producción = 100 XP

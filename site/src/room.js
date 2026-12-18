@@ -3,6 +3,8 @@
 // (ventana con sombras, monitores, neón, luces) -> haz volumétrico -> posterizado con dithering -> contornos -> bloom.
 (function(){
 const R = window.PULSE_RPG; if (!R) return;
+// Puente temporal de la migración (paso 1): datos y helpers del dashboard (app.ts).
+const {D, esc, resolved, show, computeAchievements} = window.PulseApp;
 const W = 240, H = 222, OX = 120, OY = 98, RM = 112, RH = 88;
 const prj = (x,y,z) => [OX + x - y, OY + (x+y)/2 - z];
 const BAY = [0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5].map(v => v/16 - .5);

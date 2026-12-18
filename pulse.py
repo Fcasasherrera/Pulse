@@ -4,12 +4,14 @@
 Uso:
   python3 pulse.py sync      # baja tus tickets de ClickUp (necesita token, ver README)
   python3 pulse.py td        # importa los CSV de Time Doctor en data/timedoctor/
-  python3 pulse.py build     # genera site/data.js con todo
+  python3 pulse.py build     # genera site/public/data.js con todo
   python3 pulse.py all       # sync + td + build
-  python3 pulse.py open      # abre el sitio en el navegador (solo lectura)
+  python3 pulse.py open      # igual que serve (el sitio compilado con Vite necesita servidor)
   python3 pulse.py serve     # dashboard completo: login, sync y Time Doctor desde la interfaz
 
-Solo usa la libreria estandar de Python (no hay que instalar nada).
+Solo usa la libreria estandar de Python. La interfaz (site/) se compila con Vite a dist/:
+  npm install && npm run build   # una vez, y cada que cambie el codigo de site/
+  npm run dev                    # opcional: Vite en caliente (sin login/sync, solo vista)
 """
 import csv, glob, json, os, re, secrets, subprocess, sys, threading, urllib.error, urllib.request, webbrowser
 from datetime import datetime, timezone
@@ -17,6 +19,8 @@ from datetime import datetime, timezone
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(ROOT, "data")
 SITE = os.path.join(ROOT, "site")
+DIST = os.path.join(ROOT, "dist")                     # salida de `npm run build`
+DATA_JS = os.path.join(SITE, "public", "data.js")     # datos para la interfaz (no se sube a git)
 TICKETS = os.path.join(DATA, "tickets.json")
 TD_DIR = os.path.join(DATA, "timedoctor")
 TD_JSON = os.path.join(DATA, "timedoctor.json")
@@ -174,13 +178,16 @@ def import_td():
 def build():
     data = json.load(open(TICKETS))
     data["timedoctor"] = json.load(open(TD_JSON))["entries"] if os.path.exists(TD_JSON) else []
-    with open(os.path.join(SITE, "data.js"), "w") as fh:
+    os.makedirs(os.path.dirname(DATA_JS), exist_ok=True)
+    with open(DATA_JS, "w") as fh:
         fh.write("window.PULSE = " + json.dumps(data, ensure_ascii=False) + ";\n")
-    print(f"Sitio listo: {os.path.join(SITE, 'index.html')}")
+    print(f"Datos listos: {DATA_JS}")
 
 
 # ---------- Servidor local (solo 127.0.0.1) ----------
 def serve(port=8765):
+    if not os.path.exists(os.path.join(DIST, "index.html")):
+        sys.exit("Falta compilar la interfaz: corre `npm install && npm run build` y vuelve a intentar.")
     from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
     lock = threading.Lock()
     origin = f"http://127.0.0.1:{port}"
@@ -188,7 +195,7 @@ def serve(port=8765):
 
     class H(SimpleHTTPRequestHandler):
         def __init__(self, *a, **k):
-            super().__init__(*a, directory=SITE, **k)
+            super().__init__(*a, directory=DIST, **k)
 
         def log_message(self, fmt, *args):
             pass
@@ -218,7 +225,7 @@ def serve(port=8765):
                 return self.send_error(403)
             path = self.path.split("?")[0]
             if path in ("/", "/index.html"):
-                html = open(os.path.join(SITE, "index.html"), encoding="utf-8").read()
+                html = open(os.path.join(DIST, "index.html"), encoding="utf-8").read()
                 html = html.replace("<head>", f'<head>\n<script>window.PULSE_SERVER={{secret:"{secret}"}};</script>', 1)
                 b = html.encode()
                 self.send_response(200)
@@ -231,7 +238,7 @@ def serve(port=8765):
                 self.send_response(200)
                 self.send_header("Content-Type", "application/javascript; charset=utf-8")
                 self.send_header("Cache-Control", "no-store")
-                b = open(os.path.join(SITE, "data.js"), "rb").read()
+                b = open(DATA_JS, "rb").read()   # siempre el mas reciente, no la copia de dist/
                 self.send_header("Content-Length", str(len(b)))
                 self.end_headers()
                 return self.wfile.write(b)
@@ -252,8 +259,8 @@ def serve(port=8765):
                     except Exception as e:
                         info["error"] = f"El token guardado no funciona ({e})"
                 return self.send_json(200, info)
-            if re.fullmatch(r"/[A-Za-z0-9_-]+\.(js|css|png|svg|ico|json|webmanifest)", path):
-                return super().do_GET()   # archivos estaticos de site/
+            if re.fullmatch(r"/(assets/)?[A-Za-z0-9_-]+\.(js|css|png|svg|ico|json|webmanifest|woff2?)", path):
+                return super().do_GET()   # archivos estaticos de dist/
             return self.send_error(404)
 
         def do_POST(self):
@@ -321,9 +328,6 @@ if __name__ == "__main__":
         import_td()
     if cmd in ("build", "all", "sync", "td"):
         build()
-    if cmd == "serve":
+    if cmd in ("serve", "open"):
         build()
         serve(int(sys.argv[2]) if len(sys.argv) > 2 else 8765)
-    if cmd == "open":
-        build()
-        subprocess.run(["open", os.path.join(SITE, "index.html")])

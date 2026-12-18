@@ -1,0 +1,25 @@
+{
+  "name": "pulse",
+  "version": "1.0.0",
+  "description": "Tu ritmo de trabajo: tickets resueltos, producción, tiempos y bandeja, en un sitio local.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "check": "tsc --noEmit",
+    "preview": "vite preview"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Fcasasherrera/Pulse.git"
+  },
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/Fcasasherrera/Pulse/issues"
+  },
+  "homepage": "https://github.com/Fcasasherrera/Pulse#readme",
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
+  },
+  "private": true
+}

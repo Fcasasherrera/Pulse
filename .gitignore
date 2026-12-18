@@ -6,3 +6,8 @@ site/data.js
 .DS_Store
 __pycache__/
 *.pyc
+
+# Vite / Node
+node_modules/
+dist/
+site/public/data.js

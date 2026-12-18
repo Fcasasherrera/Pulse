@@ -85,6 +85,7 @@ boot.innerHTML = `<canvas id="bootFx"></canvas><div class="boot-in"><canvas id="
   <div class="boot-row"><canvas id="bootAv" width="80" height="100" aria-hidden="true"></canvas><pre id="bootLog"></pre></div>
   <div class="boot-bar"><i></i></div><div class="boot-skip">clic, Enter o Esc para saltar</div></div>`;
 document.body.appendChild(boot);
+document.documentElement.classList.remove("preboot");   // ver index.html
 document.documentElement.style.overflow = "hidden";
 
 // fondo: celdas de 8 px que luego se disuelven con dithering
@@ -139,15 +140,16 @@ function drawMon(now){
 const log = boot.querySelector("#bootLog"), bar = boot.querySelector(".boot-bar i"), av = boot.querySelector("#bootAv");
 const pad = (k, v) => `<b>›</b> ${k} ${".".repeat(Math.max(2, 16 - k.length))} ${v}`;
 let avTimer = null, avT = 1;
+const A = () => window.PulseApp || {};   // dashboard (app.ts), puede no estar listo aún
 const STEPS = [
   () => `<b>›</b> pulse · arrancando sistema`,
-  () => typeof D !== "undefined" ? pad("usuario", esc2(D.user || "dev")) : null,
-  () => typeof resolved !== "undefined" ? pad("tickets", `${resolved.length} resueltos · ${open.length} abiertos`) : null,
+  () => A().D ? pad("usuario", esc2(A().D.user || "dev")) : null,
+  () => A().resolved ? pad("tickets", `${A().resolved.length} resueltos · ${A().open.length} abiertos`) : null,
   () => { if (!window.PULSE_RPG) return null; const c = window.PULSE_RPG.compute(); return pad("nivel", `${c.level} · ${esc2(c.title)} · ${c.xp.toLocaleString("es-MX")} XP`); },
-  () => { if (typeof computeAchievements !== "function") return null; const a = computeAchievements(); return pad("logros", `${a.A.filter(x => x.won).length}/${a.A.length} · racha ${a.streak}`); },
+  () => { if (typeof A().computeAchievements !== "function") return null; const a = A().computeAchievements(); return pad("logros", `${a.A.filter(x => x.won).length}/${a.A.length} · racha ${a.streak}`); },
   () => { if (!window.drawRoomCrop) return null; window.drawRoomCrop(av, avT); av.style.opacity = 1;
           if (!REDUCED) avTimer = setInterval(() => window.drawRoomCrop(av, ++avT), 200); return pad("base", `amueblada`); },
-  () => { const n = (typeof D !== "undefined" && D.user ? D.user.split(" ")[0] : "dev"); return `<span class="ok">✓ listo. a romperla, ${esc2(n)}</span>`; },
+  () => { const n = (A().D && A().D.user ? A().D.user.split(" ")[0] : "dev"); return `<span class="ok">✓ listo. a romperla, ${esc2(n)}</span>`; },
 ];
 function esc2(s){ return String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 let si = 0, lines = [];
@@ -181,7 +183,7 @@ function finish(){
   const step = () => { const p = Math.min(1, (performance.now() - start)/dur); paintFx(p);
     if (p < 1) return setTimeout(step, 16);
     boot.remove(); document.documentElement.style.overflow = "";
-    if (typeof show === "function") show(location.hash.slice(1));      // reinicia las animaciones de entrada del dashboard
+    if (typeof A().show === "function") A().show(location.hash.slice(1));      // reinicia las animaciones de entrada del dashboard
   };
   setTimeout(step, 140);
 }
