@@ -216,9 +216,10 @@ async function refreshAccount(){
   if(st.user){
     setDot("on");
     box.innerHTML=`<div>Conectado como <b style="color:var(--text)">${esc(st.user.name)}</b><br><span class="sub">${esc(st.user.email||"")}</span></div>
-      <div class="btns"><button class="btn-primary" id="syncNow">Sincronizar ahora</button><button class="icon-btn" id="logout">Desconectar</button></div><div class="msg" id="acctMsg"></div>`;
+      <div class="btns"><button class="btn-primary" id="syncNow">${st.demo?"Regenerar demo":"Sincronizar ahora"}</button><button class="icon-btn" id="logout">${st.demo?"Salir del demo":"Desconectar"}</button>${st.demo?"":`<button class="icon-btn" id="demoBtn" title="Datos falsos con todo desbloqueado (token pulse-demo-max). Tu cuenta real no se toca.">Modo demo</button>`}</div><div class="msg" id="acctMsg"></div>`;
     $("syncNow").onclick=doSync;
-    $("logout").onclick=async()=>{ await api("/api/logout",{method:"POST"}); toast("Cuenta desconectada"); refreshAccount(); };
+    if($("demoBtn")) $("demoBtn").onclick=async()=>{ await api("/api/token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:"pulse-demo-max"})}); toast("Modo demo: datos falsos, todo desbloqueado"); setTimeout(()=>location.reload(),600); };
+    $("logout").onclick=async()=>{ const r=await api("/api/logout",{method:"POST"}); if(r.reload){ toast("Saliste del modo demo · cargando tus datos reales…"); setTimeout(()=>location.reload(),700); return; } toast("Cuenta desconectada"); refreshAccount(); };
   } else {
     setDot(st.error?"err":"");
     box.innerHTML=`${st.error?`<p class="msg err">${esc(st.error)}</p>`:""}
@@ -229,7 +230,8 @@ async function refreshAccount(){
     $("connect").onclick=async()=>{
       const b=$("connect"), m=$("acctMsg"); b.disabled=true; m.className="msg"; m.textContent="Verificando…";
       try{ const r=await api("/api/token",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:$("tokenIn").value})});
-        $("tokenIn").value=""; toast(`Conectado como ${r.user.name}. Sincronizando…`); await refreshAccount(); doSync();
+        $("tokenIn").value=""; if(r.demo){ toast("Modo demo: datos falsos, todo desbloqueado"); setTimeout(()=>location.reload(),600); return; }
+        toast(`Conectado como ${r.user.name}. Sincronizando…`); await refreshAccount(); doSync();
       }catch(e){ m.className="msg err"; m.textContent=e.message; b.disabled=false; }
     };
   }

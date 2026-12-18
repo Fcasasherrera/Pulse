@@ -75,7 +75,7 @@ function rollItem(seed, luck){
 
 // ---------- estado del personaje ----------
 function compute(){
-  const solved = LS.get("pulse.rpg.solved", []);
+  const solved = D.demo ? PUZZLES.map((_, i) => i) : LS.get("pulse.rpg.solved", []);   // demo: todos resueltos
   const fastMs = 24*36e5;
   const loot = [];
   let xp = 0;

@@ -10,6 +10,9 @@ Uso:
   python3 pulse.py serve     # dashboard completo: login, sync y Time Doctor desde la interfaz
   python3 pulse.py start     # TODO en uno (= npm start): instala, compila, recompila al editar y sirve
 
+Modo demo: en ajustes pega el token  pulse-demo-max  (o botón "Modo demo") → datos falsos con todo
+desbloqueado en data/demo/. "Salir del demo" regresa a tus datos; tu token real no se toca.
+
 Solo usa la libreria estandar de Python. La interfaz (site/) se compila con Vite a dist/:
   npm install && npm run build   # una vez, y cada que cambie el codigo de site/
   npm run dev                    # opcional: Vite en caliente (sin login/sync, solo vista)
@@ -62,6 +65,8 @@ def get(path, token):
 
 
 def sync():
+    if demo_on():
+        return make_demo()
     token = clickup_token()
     if not token:
         raise RuntimeError("No hay token de ClickUp. Conectalo desde el dashboard (python3 pulse.py serve) "
@@ -142,6 +147,8 @@ def pick(headers, *words):
 
 
 def import_td():
+    if demo_on():   # en demo, Time Doctor también es falso (lo genera make_demo)
+        return len(json.load(open(TD_JSON))["entries"]) if os.path.exists(TD_JSON) else 0
     files = sorted(glob.glob(os.path.join(TD_DIR, "*.csv")))
     if not files:
         print("Time Doctor: no hay CSV en data/timedoctor/ (se omite)")
@@ -177,6 +184,8 @@ def import_td():
 
 # ---------- Sitio ----------
 def build():
+    if demo_on() and not os.path.exists(TICKETS):
+        make_demo()
     data = json.load(open(TICKETS))
     data["timedoctor"] = json.load(open(TD_JSON))["entries"] if os.path.exists(TD_JSON) else []
     os.makedirs(os.path.dirname(DATA_JS), exist_ok=True)
@@ -250,6 +259,9 @@ def serve(port=8765):
             if path == "/api/status":
                 if not self.allowed():
                     return self.send_error(403)
+                if demo_on():
+                    return self.send_json(200, {"connected": True, "demo": True, "td_files": [],
+                                                "user": {"name": "Modo demo (datos falsos)", "email": "token pulse-demo-max"}})
                 tok = clickup_token()
                 info = {"connected": bool(tok), "user": None, "td_files": sorted(
                     os.path.basename(f) for f in glob.glob(os.path.join(TD_DIR, "*.csv")))}
@@ -271,6 +283,12 @@ def serve(port=8765):
             try:
                 if path == "/api/token":
                     tok = (json.loads(self.body(10_000) or b"{}").get("token") or "").strip()
+                    if tok.lower() in DEMO_TOKENS:
+                        with lock:
+                            set_demo(True)
+                            make_demo()
+                            build()
+                        return self.send_json(200, {"user": {"name": "Modo demo", "email": ""}, "demo": True})
                     if not re.fullmatch(r"pk_[A-Za-z0-9_]+", tok):
                         return self.send_json(400, {"error": "Eso no parece un token personal de ClickUp (empieza con pk_)."})
                     try:
@@ -280,6 +298,11 @@ def serve(port=8765):
                     save_token(tok)
                     return self.send_json(200, {"user": {"name": u.get("username"), "email": u.get("email")}})
                 if path == "/api/logout":
+                    if demo_on():   # salir del demo: tu token real sigue en el Llavero
+                        with lock:
+                            set_demo(False)
+                            build()
+                        return self.send_json(200, {"ok": True, "reload": True})
                     delete_token()
                     return self.send_json(200, {"ok": True})
                 if path == "/api/sync":
@@ -288,6 +311,8 @@ def serve(port=8765):
                         m = import_td()
                         build()
                     return self.send_json(200, {"tickets": n, "timedoctor": m})
+                if path.startswith("/api/timedoctor") and demo_on():
+                    return self.send_json(400, {"error": "En modo demo no se suben ni borran CSV. Desconecta el demo primero."})
                 if path == "/api/timedoctor":
                     name = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(self.headers.get("X-Filename") or "")).lstrip(".") or "export.csv"
                     if not name.lower().endswith(".csv"):
@@ -324,6 +349,112 @@ def serve(port=8765):
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+
+
+# ---------- Modo demo: token falso "pulse-demo-max" ----------
+# Datos inventados en data/demo/ para probar la interfaz con todo desbloqueado.
+# Nunca toca tus datos reales (data/tickets.json, CSV de Time Doctor) ni tu token en el Llavero.
+DEMO_DIR = os.path.join(DATA, "demo")
+DEMO_FLAG = os.path.join(DEMO_DIR, "ACTIVO")
+DEMO_TOKENS = ("pulse-demo-max", "demo")
+REAL_PATHS = (TICKETS, TD_JSON)
+
+
+def demo_on():
+    return os.path.exists(DEMO_FLAG)
+
+
+def apply_mode():
+    """Apunta TICKETS/TD_JSON a data/demo/ si el modo demo está activo."""
+    global TICKETS, TD_JSON
+    if demo_on():
+        TICKETS, TD_JSON = os.path.join(DEMO_DIR, "tickets.json"), os.path.join(DEMO_DIR, "timedoctor.json")
+    else:
+        TICKETS, TD_JSON = REAL_PATHS
+
+
+def set_demo(on):
+    if on:
+        os.makedirs(DEMO_DIR, exist_ok=True)
+        open(DEMO_FLAG, "w").write("Borra este archivo (o usa Desconectar) para volver a tus datos reales.\n")
+    elif demo_on():
+        os.remove(DEMO_FLAG)
+    apply_mode()
+
+
+def make_demo(seed=7):
+    """~400 tickets resueltos en 6 meses (todos los días hábiles hasta hoy) + Time Doctor."""
+    import random
+    from datetime import timedelta
+    rng = random.Random(seed)
+    clients = ["Northbridge Legal", "Rivera & Stone Law", "Halcyon Injury Group", "Marlowe Family Law", "Pinecrest Attorneys",
+               "Ortega Trial Lawyers", "Bluewater Legal", "Kessler & Vance", "Summit Defense Firm", "Lumen Law Partners",
+               "Ashford Injury Center", "Redwood Estate Law", "Crescent Legal Aid", "Ironside Litigation", "Vega Immigration Law",
+               "Copperline Attorneys"]
+    work = {"tipo-quick-edit": ["Update phone number in header", "Swap hero image on homepage", "Add new attorney bio",
+                                "Fix typo on practice area page", "Update office hours in footer"],
+            "tipo-fix-bug": ["Contact form not sending", "Mobile menu not opening", "Broken links on blog",
+                             "Images missing after update", "Popup covering CTA on mobile"],
+            "tipo-config-setup": ["Set up GA4 conversions", "Configure 301 redirects", "Install SSL on new domain",
+                                  "Connect CallRail numbers", "Set up SMTP for forms"],
+            "tipo-optimizacion": ["Improve mobile PageSpeed", "Lazy load YouTube embeds", "Optimize LCP image",
+                                  "Reduce unused CSS", "Defer chat widget script"],
+            "tipo-build": ["Build new landing page", "Create location page template", "Build FAQ module",
+                           "New results page layout", "Build Spanish version of homepage"],
+            "tipo-emergencia": ["Site down — 500 error", "Malware warning on Google", "Forms losing leads", "Homepage blank"]}
+    types = list(work)
+    tw = [30, 22, 14, 12, 12, 10]
+    cats = ["cat-seo", "cat-content", "cat-layout", "cat-tracking", "cat-shortcodes"]
+    MX = timedelta(hours=-6)
+    now = datetime.now(timezone.utc)
+    today = (now + MX).date()
+    ms = lambda dt: int(dt.timestamp() * 1000)
+    tickets, td, n = [], [], 90000
+    big_week = today - timedelta(days=today.weekday() + 14)       # lunes de hace 2 semanas: semana de 25 tickets
+    for back in range(182, -1, -1):
+        day = today - timedelta(days=back)
+        if day.weekday() >= 5:
+            continue
+        k = 5 if big_week <= day < big_week + timedelta(days=5) else rng.choice([1, 2, 2, 3, 3, 3, 4])
+        if back == 30:
+            k = 9                                                     # día épico
+        start = datetime(day.year, day.month, day.day, 9, tzinfo=timezone.utc) - MX
+        for i in range(k):
+            closed = start + timedelta(minutes=rng.randint(0, 9 * 60))
+            if closed > now - timedelta(minutes=5):
+                if back == 0 and i == 0:
+                    closed = now - timedelta(minutes=rng.randint(5, 30))   # siempre hay cierre hoy (racha)
+                else:
+                    continue
+            typ = rng.choices(types, tw)[0]
+            fast = rng.random() < .45
+            created = closed - timedelta(minutes=rng.randint(30, 230) if fast else rng.randint(300, 6 * 24 * 60))
+            pr = "urgent" if typ == "tipo-emergencia" else rng.choices(["urgent", "high", "normal", "low"], [6, 20, 58, 16])[0]
+            tags = ["dev-911", typ, rng.choice(cats)] + (["cliente-directo"] if rng.random() < .2 else [])
+            n += rng.randint(1, 9)
+            tickets.append({"id": f"TKT-{n}", "name": f"{rng.choice(clients)}: {rng.choice(work[typ])}", "url": "#demo",
+                            "status": "complete", "status_type": "closed", "priority": pr, "tags": tags,
+                            "created": ms(created), "closed": ms(closed), "comments": None, "list": "Dev 911 Ticket"})
+            if back <= 60:
+                td.append({"date": (closed + MX).date().isoformat(), "seconds": rng.randint(20, 150) * 60,
+                           "task": tickets[-1]["id"] + " " + tickets[-1]["name"].split(": ")[1],
+                           "project": tickets[-1]["name"].split(":")[0], "ticket": tickets[-1]["id"]})
+    for i in range(4):                                                # bandeja: abiertos recientes
+        n += 3
+        typ = rng.choice(types)
+        tickets.append({"id": f"TKT-{n}", "name": f"{rng.choice(clients)}: {rng.choice(work[typ])}", "url": "#demo",
+                        "status": rng.choice(["in progress", "open", "review"]), "status_type": "custom",
+                        "priority": rng.choice(["high", "normal"]), "tags": ["dev-911", typ, rng.choice(cats)],
+                        "created": ms(now - timedelta(hours=rng.randint(2, 96))), "closed": None, "comments": None,
+                        "list": "Dev 911 Ticket"})
+    os.makedirs(DEMO_DIR, exist_ok=True)
+    json.dump({"synced_at": now.isoformat(timespec="seconds"), "source": "Demo (datos falsos)", "user": "Demo Dev",
+               "user_id": 0, "demo": True, "tickets": tickets[::-1]},
+              open(os.path.join(DEMO_DIR, "tickets.json"), "w"), ensure_ascii=False, indent=1)
+    json.dump({"imported_at": now.isoformat(timespec="seconds"), "entries": td},
+              open(os.path.join(DEMO_DIR, "timedoctor.json"), "w"), ensure_ascii=False, indent=1)
+    print(f"Demo: {sum(t['closed'] is not None for t in tickets)} tickets resueltos falsos generados")
+    return len(tickets)
 
 
 # ---------- Todo en uno: datos + Vite en modo watch + servidor ----------
@@ -366,6 +497,9 @@ def start(port=8765):
 
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else "build"
+    apply_mode()
+    if demo_on():
+        print("** Modo demo activo (datos falsos). Para salir: Desconectar en ajustes, o borra data/demo/ACTIVO **")
     os.makedirs(TD_DIR, exist_ok=True)
     if cmd in ("sync", "all"):
         sync()
